@@ -5,14 +5,10 @@ import { Badge } from '../ui/Badge';
 import { useCart } from '../../hooks/useCart';
 import { getProductPlaceholderSvg } from '../../utils/productPlaceholder';
 import { useInView } from '../../hooks/useInView';
-import { Link } from 'react-router-dom';
-import { Plus, Check, ShieldCheck } from 'lucide-react';
-import { Badge } from '../ui/Badge';
-import { useCart } from '../../hooks/useCart';
-import { getProductPlaceholderSvg } from '../../utils/productPlaceholder';
 
 export function ProductCard({ product }) {
   const { addToCart } = useCart();
+  const [ref, inView] = useInView({ once: true });
   const isOutOfStock = product.stock <= 0;
   const isSale = product.salePrice && product.salePrice < product.price;
   const displayPrice = product.salePrice || product.price;

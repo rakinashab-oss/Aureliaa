@@ -1,10 +1,16 @@
 import React, { useEffect, useState } from 'react';
+import { useInView } from '../hooks/useInView';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ShieldCheck, Check, Sparkles, Droplets, Sun, Sparkle, Heart } from 'lucide-react';
 import { ProductCard } from '../components/product/ProductCard';
 import { getBestsellers, getNewArrivals, getCategories } from '../services/productService';
 
+
 export function Home() {
+  const [heroRef, heroInView] = useInView({ once: true });
+  const [brandRef, brandInView] = useInView({ once: true });
+  const [newArrivalsRef, newArrivalsInView] = useInView({ once: true });
+  const [newsletterRef, newsletterInView] = useInView({ once: true });
   const [bestsellers, setBestsellers] = useState([]);
   const [newArrivals, setNewArrivals] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -48,7 +54,7 @@ export function Home() {
     <div className="bg-[#FAF8F5] font-sans">
       
       {/* 1. Editorial Hero Section (Asymmetric, calm, premium) */}
-      <section className="relative overflow-hidden border-b border-[#EAE3D9] pt-8 pb-16 sm:py-20 lg:py-24">
+      <section ref={heroRef} className={`relative overflow-hidden border-b border-[#EAE3D9] pt-8 pb-16 sm:py-20 lg:py-24 ${heroInView ? 'animate-fade-up' : ''}`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
             

@@ -15,6 +15,8 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
+const delay = (ms) => new Promise((res) => setTimeout(res, ms));
+
 async function seed() {
   console.log(`Starting to seed ${PRODUCTS.length} products to Firestore database...`);
   let count = 0;
@@ -22,12 +24,13 @@ async function seed() {
     try {
       await setDoc(doc(db, 'products', product.id), product);
       count++;
-      console.log(`[${count}/${PRODUCTS.length}] Uploaded: ${product.name}`);
+      console.log(`[${count}/${PRODUCTS.length}] ✓ Uploaded: ${product.name}`);
+      await delay(200);
     } catch (err) {
-      console.error(`Error uploading ${product.name}:`, err.message);
+      console.error(`✗ Error uploading ${product.name}:`, err.message);
     }
   }
-  console.log('Seeding finished successfully!');
+  console.log(`Finished! Successfully uploaded: ${count} of ${PRODUCTS.length} products.`);
   process.exit(0);
 }
 
