@@ -1,15 +1,14 @@
+import { collection, doc, setDoc, getDoc, updateDoc, increment } from 'firebase/firestore';
+import { db } from './firebase';
+
 /**
  * Order Service
- * Handles order submission and order lookup.
- * Designed with an async interface ready to connect to Firebase Firestore & Cloud Functions.
+ * Handles live order submission directly to Cloud Firestore.
  */
 
-const delay = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
 const ORDERS_STORAGE_KEY = 'aureliaa_orders_v1';
 
 export async function createOrder(orderPayload) {
-  await delay(350);
-
   // Generate an authentic boutique order reference
   const dateStr = new Date().toISOString().slice(2, 10).replace(/-/g, '');
   const randomSuffix = Math.floor(1000 + Math.random() * 9000);
@@ -25,7 +24,32 @@ export async function createOrder(orderPayload) {
     ...orderPayload
   };
 
-  // Persist locally for the session/demo
+  // 1. Try to persist directly in Firestore
+  try {
+    const orderDocRef = doc(db, 'orders', orderId);
+    await setDoc(orderDocRef, fullOrder);
+
+    // Decrement inventory for items in Firestore
+    if (orderPayload.items && Array.isArray(orderPayload.items)) {
+      for (const item of orderPayload.items) {
+        try {
+          const productRef = doc(db, 'products', item.id);
+          const pSnap = await getDoc(productRef);
+          if (pSnap.exists()) {
+            await updateDoc(productRef, {
+              stock: increment(-Number(item.quantity || 1))
+            });
+          }
+        } catch (stockErr) {
+          console.warn('Could not decrement stock for item:', item.id, stockErr.message);
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Firestore order save error (fallback to local):', err.message);
+  }
+
+  // 2. Always persist locally for immediate session viewing
   try {
     const existing = JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || '[]');
     existing.unshift(fullOrder);
@@ -42,13 +66,23 @@ export async function createOrder(orderPayload) {
 }
 
 export async function getOrderById(orderId) {
-  await delay(150);
+  // 1. Try Firestore
+  try {
+    const orderDocRef = doc(db, 'orders', orderId);
+    const orderSnap = await getDoc(orderDocRef);
+    if (orderSnap.exists()) {
+      return { id: orderSnap.id, ...orderSnap.data() };
+    }
+  } catch (err) {
+    console.warn('Firestore lookup error:', err.message);
+  }
+
+  // 2. Fallback to localStorage
   try {
     const existing = JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || '[]');
     const found = existing.find((o) => o.orderId === orderId);
     return found || null;
   } catch (err) {
-    console.warn('Failed to retrieve order', err);
     return null;
   }
 }

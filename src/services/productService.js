@@ -1,17 +1,37 @@
+import { collection, getDocs, doc, getDoc, query, where } from 'firebase/firestore';
+import { db } from './firebase';
 import { PRODUCTS, CATEGORIES, BRANDS, SKIN_TYPES } from '../data/products';
 
 /**
  * Product Service
- * Encapsulates all data access for products.
- * Structured with async contracts so this can be swapped with Firebase Firestore seamlessly later.
+ * Reads directly from Cloud Firestore with seamless fallback to static inventory.
  */
 
-// Simulated network delay for realistic async behavior (e.g. 50-120ms)
-const delay = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
+// In-memory cache for fast snappy loads
+let cachedProducts = null;
+
+async function fetchAllProducts() {
+  if (cachedProducts && cachedProducts.length > 0) {
+    return cachedProducts;
+  }
+  try {
+    const querySnapshot = await getDocs(collection(db, 'products'));
+    if (!querySnapshot.empty) {
+      const items = [];
+      querySnapshot.forEach((docSnap) => {
+        items.push({ id: docSnap.id, ...docSnap.data() });
+      });
+      cachedProducts = items;
+      return items;
+    }
+  } catch (err) {
+    console.warn('Firestore products fetch error or offline, using bundled inventory:', err.message);
+  }
+  return [...PRODUCTS];
+}
 
 export async function getProducts(filters = {}) {
-  await delay();
-  let list = [...PRODUCTS];
+  let list = await fetchAllProducts();
 
   const {
     category,
@@ -32,26 +52,26 @@ export async function getProducts(filters = {}) {
     const q = search.trim().toLowerCase();
     list = list.filter(
       (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.brand.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        p.shortDescription.toLowerCase().includes(q)
+        p.name?.toLowerCase().includes(q) ||
+        p.brand?.toLowerCase().includes(q) ||
+        p.category?.toLowerCase().includes(q) ||
+        p.shortDescription?.toLowerCase().includes(q)
     );
   }
 
   // Category filter
   if (category && category !== 'all') {
-    list = list.filter((p) => p.category.toLowerCase() === category.toLowerCase());
+    list = list.filter((p) => p.category?.toLowerCase() === category.toLowerCase());
   }
 
   // Brand filter
   if (brand && brand !== 'all') {
-    list = list.filter((p) => p.brand.toLowerCase() === brand.toLowerCase());
+    list = list.filter((p) => p.brand?.toLowerCase() === brand.toLowerCase());
   }
 
   // Skin type filter
   if (skinType && skinType !== 'all') {
-    list = list.filter((p) => p.skinTypes.includes(skinType));
+    list = list.filter((p) => p.skinTypes && p.skinTypes.includes(skinType));
   }
 
   // Price range filter
@@ -101,7 +121,6 @@ export async function getProducts(filters = {}) {
         list.sort((a, b) => a.name.localeCompare(b.name));
         break;
       default:
-        // default relevance / id
         break;
     }
   }
@@ -110,43 +129,57 @@ export async function getProducts(filters = {}) {
 }
 
 export async function getProductById(id) {
-  await delay();
-  const product = PRODUCTS.find((p) => p.id === id);
-  return product || null;
+  try {
+    const docRef = doc(db, 'products', id);
+    const docSnap = await getDoc(docRef);
+    if (docSnap.exists()) {
+      return { id: docSnap.id, ...docSnap.data() };
+    }
+  } catch (err) {
+    console.warn(`Firestore getProductById error for ${id}:`, err.message);
+  }
+  const all = await fetchAllProducts();
+  return all.find((p) => p.id === id) || null;
 }
 
 export async function getProductBySlug(slug) {
-  await delay();
-  const product = PRODUCTS.find((p) => p.slug === slug);
-  return product || null;
+  try {
+    const q = query(collection(db, 'products'), where('slug', '==', slug));
+    const snapshot = await getDocs(q);
+    if (!snapshot.empty) {
+      const docSnap = snapshot.docs[0];
+      return { id: docSnap.id, ...docSnap.data() };
+    }
+  } catch (err) {
+    console.warn(`Firestore getProductBySlug error for ${slug}:`, err.message);
+  }
+  const all = await fetchAllProducts();
+  return all.find((p) => p.slug === slug) || null;
 }
 
 export async function getCategories() {
-  await delay();
   return CATEGORIES;
 }
 
 export async function getBrands() {
-  await delay();
   return BRANDS;
 }
 
 export async function getSkinTypes() {
-  await delay();
   return SKIN_TYPES;
 }
 
 export async function getRelatedProducts(currentId, category, limit = 4) {
-  await delay();
-  return PRODUCTS.filter((p) => p.id !== currentId && p.category === category).slice(0, limit);
+  const all = await fetchAllProducts();
+  return all.filter((p) => p.id !== currentId && p.category === category).slice(0, limit);
 }
 
 export async function getBestsellers(limit = 6) {
-  await delay();
-  return PRODUCTS.filter((p) => p.isBestseller).slice(0, limit);
+  const all = await fetchAllProducts();
+  return all.filter((p) => p.isBestseller).slice(0, limit);
 }
 
 export async function getNewArrivals(limit = 6) {
-  await delay();
-  return PRODUCTS.filter((p) => p.isNew).slice(0, limit);
+  const all = await fetchAllProducts();
+  return all.filter((p) => p.isNew).slice(0, limit);
 }
