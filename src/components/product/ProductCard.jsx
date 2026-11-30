@@ -4,6 +4,12 @@ import { Plus, Check, ShieldCheck } from 'lucide-react';
 import { Badge } from '../ui/Badge';
 import { useCart } from '../../hooks/useCart';
 import { getProductPlaceholderSvg } from '../../utils/productPlaceholder';
+import { useInView } from '../../hooks/useInView';
+import { Link } from 'react-router-dom';
+import { Plus, Check, ShieldCheck } from 'lucide-react';
+import { Badge } from '../ui/Badge';
+import { useCart } from '../../hooks/useCart';
+import { getProductPlaceholderSvg } from '../../utils/productPlaceholder';
 
 export function ProductCard({ product }) {
   const { addToCart } = useCart();
@@ -21,7 +27,7 @@ export function ProductCard({ product }) {
   const primaryImage = (product.images && product.images[0]) || getProductPlaceholderSvg(product);
 
   return (
-    <div className="group flex flex-col h-full bg-[#FAF8F5] rounded-none transition-all duration-200">
+    <div ref={ref} className={`group flex flex-col h-full bg-[#FAF8F5] rounded-none transition-all duration-200 ${inView ? 'animate-fade-up' : ''}`} onMouseDown={e=>e.currentTarget.classList.add('animate-pop')} onMouseUp={e=>e.currentTarget.classList.remove('animate-pop')}>
       
       {/* Image Container with Badges */}
       <Link
