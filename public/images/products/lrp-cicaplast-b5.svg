@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750" width="600" height="750">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F0F4F8" />
+      <stop offset="100%" stop-color="#E8E0D5" />
+    </linearGradient>
+    <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="16" stdDeviation="14" flood-color="#1A1817" flood-opacity="0.08" />
+    </filter>
+  </defs>
+
+  <!-- Editorial Warm Canvas -->
+  <rect width="600" height="750" fill="url(#bgGrad)" />
+
+  <!-- Studio Ambient Ground -->
+  <ellipse cx="300" cy="590" rx="170" ry="22" fill="#D8CFBF" opacity="0.45" />
+
+  <!-- Product Shape -->
+  <g filter="url(#cardShadow)">
+    
+      <!-- Tube Body (tapered top) -->
+      <path d="M210 170 L390 170 L360 480 L240 480 Z" fill="#FFFFFF" stroke="#D1C7BA" stroke-width="2" />
+      <!-- Crimped Tube Edge -->
+      <rect x="205" y="160" width="190" height="14" rx="2" fill="#0284C7" opacity="0.7" />
+      <line x1="210" y1="167" x2="390" y2="167" stroke="#FFFFFF" stroke-width="1" stroke-dasharray="4,4" />
+
+      <!-- Tube Flip Cap -->
+      <rect x="250" y="480" width="100" height="50" rx="4" fill="#0284C7" stroke="#B8AEA0" stroke-width="1.5" />
+
+      <!-- Label -->
+      <rect x="235" y="240" width="130" height="180" rx="4" fill="#FAF8F5" stroke="#E3DBD1" stroke-width="1" opacity="0.95" />
+    
+    
+    <!-- Central Label Branding -->
+    <text x="300" y="285" font-family="Georgia, serif" font-size="10" font-weight="600" letter-spacing="3" fill="#0284C7" text-anchor="middle">AURELIAA</text>
+    <line x1="265" y1="298" x2="335" y2="298" stroke="#DDD4C7" stroke-width="1" />
+    
+    <text x="300" y="330" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="12" font-weight="700" letter-spacing="0.5" fill="#1C1917" text-anchor="middle">LA ROCHE-POSAY</text>
+    <text x="300" y="375" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="11" font-weight="500" fill="#44403C" text-anchor="middle">Cicaplast Baume B5+</text>
+    
+    <text x="300" y="420" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="9" font-weight="600" letter-spacing="1" fill="#0284C7" text-anchor="middle">SOOTHING REPAIRING BALM • 40ML</text>
+  </g>
+
+  <!-- Quality Stamp -->
+  <text x="560" y="720" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="9" letter-spacing="2" fill="#8C847A" text-anchor="end">100% AUTHENTIC IMPORT</text>
+</svg>
