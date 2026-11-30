@@ -90,6 +90,7 @@ export function Footer() {
               <li><Link to="/contact" className="hover:text-white transition-colors">Contact &amp; Delivery FAQs</Link></li>
               <li><Link to="/cart" className="hover:text-white transition-colors">Your Bag</Link></li>
               <li><Link to="/checkout" className="hover:text-white transition-colors">Checkout</Link></li>
+              <li><Link to="/admin" className="text-[#B8857D] hover:text-white transition-colors">Staff Portal (Admin)</Link></li>
             </ul>
           </div>
 
