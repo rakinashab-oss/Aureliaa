@@ -1,15 +1,55 @@
 import React, { useEffect, useState } from 'react';
-import { collection, getDocs, doc, updateDoc, query, orderBy } from 'firebase/firestore';
+import { 
+  collection, getDocs, doc, setDoc, updateDoc, deleteDoc, getDoc 
+} from 'firebase/firestore';
 import { db } from '../services/firebase';
-import { Package, ShoppingBag, CheckCircle2, Clock, Truck, RefreshCw, AlertCircle, Phone, MapPin, DollarSign } from 'lucide-react';
+import { 
+  Package, ShoppingBag, CheckCircle2, Clock, Truck, RefreshCw, 
+  Trash2, Edit3, Plus, X, Upload, Image as ImageIcon, Search, 
+  Phone, MapPin, DollarSign, AlertCircle, ArrowUpRight, Sparkles 
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
+
+const DEFAULT_CATEGORIES = ['Cleanser', 'Serum', 'Moisturizer', 'Sunscreen', 'Makeup', 'Hair & Body'];
+const POPULAR_BRANDS = ['CeraVe', 'COSRX', 'Beauty of Joseon', 'La Roche-Posay', 'The Ordinary', 'Cetaphil', 'Neutrogena', 'Maybelline'];
+const ALL_SKIN_TYPES = ['dry', 'oily', 'combination', 'sensitive'];
 
 export function Admin() {
   const [orders, setOrders] = useState([]);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('orders'); // 'orders' or 'inventory'
+  const [activeTab, setActiveTab] = useState('orders'); // 'orders', 'inventory', 'add-product'
   const [statusUpdating, setStatusUpdating] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [message, setMessage] = useState(null);
+
+  // Edit Product Modal State
+  const [editingProduct, setEditingProduct] = useState(null);
+
+  // Form State for Adding / Editing Product
+  const [formData, setFormData] = useState({
+    name: '',
+    brand: '',
+    category: 'Cleanser',
+    customCategory: '',
+    price: '',
+    salePrice: '',
+    stock: 20,
+    sizes: '50ml',
+    skinTypes: ['dry', 'combination'],
+    shortDescription: '',
+    description: '',
+    ingredients: '',
+    howToUse: '',
+    imageUrl: '',
+    isBestseller: false,
+    isNew: true
+  });
+
+  const showNotification = (text, type = 'success') => {
+    setMessage({ text, type });
+    setTimeout(() => setMessage(null), 4000);
+  };
 
   const fetchDashboardData = async () => {
     setLoading(true);
@@ -17,23 +57,19 @@ export function Admin() {
       // 1. Fetch Orders
       const ordersSnap = await getDocs(collection(db, 'orders'));
       const ordersList = [];
-      ordersSnap.forEach((doc) => {
-        ordersList.push({ id: doc.id, ...doc.data() });
-      });
-      // Sort newest first
+      ordersSnap.forEach((d) => ordersList.push({ id: d.id, ...d.data() }));
       ordersList.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
       setOrders(ordersList);
 
       // 2. Fetch Products
       const productsSnap = await getDocs(collection(db, 'products'));
       const productsList = [];
-      productsSnap.forEach((doc) => {
-        productsList.push({ id: doc.id, ...doc.data() });
-      });
+      productsSnap.forEach((d) => productsList.push({ id: d.id, ...d.data() }));
       productsList.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
       setProducts(productsList);
     } catch (err) {
       console.error('Error fetching admin data:', err);
+      showNotification('Failed to fetch data: ' + err.message, 'error');
     } finally {
       setLoading(false);
     }
@@ -43,6 +79,7 @@ export function Admin() {
     fetchDashboardData();
   }, []);
 
+  // Update Order Status
   const handleUpdateStatus = async (orderId, newStatus) => {
     setStatusUpdating(orderId);
     try {
@@ -51,10 +88,153 @@ export function Admin() {
       setOrders((prev) =>
         prev.map((o) => (o.orderId === orderId || o.id === orderId ? { ...o, status: newStatus } : o))
       );
+      showNotification(`Order ${orderId} status changed to ${newStatus}`);
     } catch (err) {
-      alert('Failed to update status: ' + err.message);
+      showNotification('Failed to update status: ' + err.message, 'error');
     } finally {
       setStatusUpdating(null);
+    }
+  };
+
+  // Delete Order
+  const handleDeleteOrder = async (orderId) => {
+    if (!window.confirm(`Are you sure you want to permanently delete order ${orderId}?`)) return;
+    try {
+      await deleteDoc(doc(db, 'orders', orderId));
+      setOrders((prev) => prev.filter((o) => o.orderId !== orderId && o.id !== orderId));
+      showNotification(`Order ${orderId} deleted permanently.`);
+    } catch (err) {
+      showNotification('Error deleting order: ' + err.message, 'error');
+    }
+  };
+
+  // Handle Image File Upload (converts to lightweight base64 so it works without extra storage setup)
+  const handleImageFileChange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    if (file.size > 2 * 1024 * 1024) {
+      alert('Please upload an image smaller than 2MB.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setFormData((prev) => ({ ...prev, imageUrl: reader.result }));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Reset form
+  const resetForm = () => {
+    setFormData({
+      name: '',
+      brand: '',
+      category: 'Cleanser',
+      customCategory: '',
+      price: '',
+      salePrice: '',
+      stock: 20,
+      sizes: '50ml',
+      skinTypes: ['dry', 'combination'],
+      shortDescription: '',
+      description: '',
+      ingredients: '',
+      howToUse: '',
+      imageUrl: '',
+      isBestseller: false,
+      isNew: true
+    });
+    setEditingProduct(null);
+  };
+
+  // Submit New Product or Update Existing Product
+  const handleSaveProduct = async (e) => {
+    e.preventDefault();
+    if (!formData.name.trim() || !formData.price) {
+      alert('Please provide product name and price.');
+      return;
+    }
+
+    const slug = formData.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)+/g, '');
+
+    const finalCategory = formData.category === 'Custom' 
+      ? (formData.customCategory.trim() || 'General') 
+      : formData.category;
+
+    const productId = editingProduct ? editingProduct.id : `aur-${Date.now().toString().slice(-6)}`;
+
+    const productPayload = {
+      id: productId,
+      name: formData.name.trim(),
+      slug: editingProduct ? editingProduct.slug : slug,
+      brand: formData.brand.trim() || 'Aureliaa Boutique',
+      category: finalCategory,
+      price: Number(formData.price),
+      salePrice: formData.salePrice ? Number(formData.salePrice) : null,
+      stock: Number(formData.stock),
+      sizes: typeof formData.sizes === 'string' 
+        ? formData.sizes.split(',').map((s) => s.trim()).filter(Boolean)
+        : formData.sizes,
+      skinTypes: formData.skinTypes,
+      shortDescription: formData.shortDescription.trim() || formData.name,
+      description: formData.description.trim() || formData.shortDescription,
+      ingredients: formData.ingredients.trim() || 'Authentic formulation. Dermatologically verified.',
+      howToUse: formData.howToUse.trim() || 'Apply to clean skin as directed.',
+      images: formData.imageUrl ? [formData.imageUrl] : (editingProduct?.images || ['/images/products/cerave-hydrating-cleanser.svg']),
+      isBestseller: Boolean(formData.isBestseller),
+      isNew: Boolean(formData.isNew),
+      isAuthentic: true,
+      updatedAt: new Date().toISOString()
+    };
+
+    try {
+      await setDoc(doc(db, 'products', productId), productPayload, { merge: true });
+      showNotification(editingProduct ? 'Product updated successfully!' : 'New product published to store!');
+      resetForm();
+      setActiveTab('inventory');
+      fetchDashboardData();
+    } catch (err) {
+      showNotification('Error saving product: ' + err.message, 'error');
+    }
+  };
+
+  // Open Edit Modal for a Product
+  const startEditProduct = (product) => {
+    setEditingProduct(product);
+    setFormData({
+      name: product.name || '',
+      brand: product.brand || '',
+      category: DEFAULT_CATEGORIES.includes(product.category) ? product.category : 'Custom',
+      customCategory: DEFAULT_CATEGORIES.includes(product.category) ? '' : (product.category || ''),
+      price: product.price || '',
+      salePrice: product.salePrice || '',
+      stock: product.stock !== undefined ? product.stock : 20,
+      sizes: Array.isArray(product.sizes) ? product.sizes.join(', ') : '50ml',
+      skinTypes: product.skinTypes || ['dry'],
+      shortDescription: product.shortDescription || '',
+      description: product.description || '',
+      ingredients: product.ingredients || '',
+      howToUse: product.howToUse || '',
+      imageUrl: (product.images && product.images[0]) || '',
+      isBestseller: Boolean(product.isBestseller),
+      isNew: Boolean(product.isNew)
+    });
+    setActiveTab('add-product');
+  };
+
+  // Delete Product from Firestore
+  const handleDeleteProduct = async (productId, productName) => {
+    if (!window.confirm(`Are you sure you want to delete "${productName}" from your store?`)) return;
+    try {
+      await deleteDoc(doc(db, 'products', productId));
+      setProducts((prev) => prev.filter((p) => p.id !== productId));
+      showNotification(`"${productName}" was removed from the store.`);
+    } catch (err) {
+      showNotification('Error deleting product: ' + err.message, 'error');
     }
   };
 
@@ -63,17 +243,38 @@ export function Admin() {
   const pendingOrders = orders.filter((o) => o.status === 'Confirmed' || o.status === 'Pending').length;
   const deliveredOrders = orders.filter((o) => o.status === 'Delivered').length;
 
+  const filteredProducts = products.filter((p) => {
+    const q = searchQuery.toLowerCase();
+    return (
+      p.name?.toLowerCase().includes(q) ||
+      p.brand?.toLowerCase().includes(q) ||
+      p.category?.toLowerCase().includes(q)
+    );
+  });
+
   return (
-    <div className="bg-[#FAF8F5] min-h-screen py-10 px-4 sm:px-6 lg:px-8 font-sans">
+    <div className="bg-[#FAF8F5] min-h-screen py-8 px-4 sm:px-6 lg:px-8 font-sans">
       <div className="max-w-7xl mx-auto space-y-8">
         
-        {/* Header */}
+        {/* Notification Toast */}
+        {message && (
+          <div className={`p-4 rounded-[2px] text-xs font-medium flex items-center justify-between border transition-all ${
+            message.type === 'error' 
+              ? 'bg-[#FDF2F2] border-[#E8A5A5] text-[#9E2A2B]' 
+              : 'bg-[#F2F8F3] border-[#A8D5B0] text-[#2D6A4F]'
+          }`}>
+            <span>{message.text}</span>
+            <button onClick={() => setMessage(null)}><X size={14} /></button>
+          </div>
+        )}
+
+        {/* Top Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#EAE3D9] pb-6">
           <div>
-            <div className="text-[11px] uppercase tracking-widest text-[#9E6D65] font-semibold mb-1">
-              Store Management
+            <div className="text-[11px] uppercase tracking-widest text-[#9E6D65] font-semibold mb-1 flex items-center gap-1.5">
+              <Sparkles size={13} /> Aureliaa Master Control
             </div>
-            <h1 className="font-serif text-3xl sm:text-4xl text-[#1E1D1B]">Aureliaa Concierge Dashboard</h1>
+            <h1 className="font-serif text-3xl sm:text-4xl text-[#1E1D1B]">Merchant Administration</h1>
           </div>
           <div className="flex items-center gap-3">
             <button
@@ -84,9 +285,10 @@ export function Admin() {
             </button>
             <Link
               to="/shop"
+              target="_blank"
               className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#1E1D1B] text-[#FAF8F5] text-xs uppercase tracking-wider font-medium hover:bg-[#9E6D65] transition-colors rounded-[2px]"
             >
-              View Storefront
+              View Live Store <ArrowUpRight size={13} />
             </Link>
           </div>
         </div>
@@ -111,7 +313,7 @@ export function Admin() {
 
           <div className="bg-[#FCFAF7] border border-[#EAE3D9] p-5 rounded-[2px]">
             <div className="flex items-center justify-between text-[#8C847A] mb-2">
-              <span className="text-xs uppercase tracking-wider">Completed</span>
+              <span className="text-xs uppercase tracking-wider">Delivered</span>
               <CheckCircle2 size={18} className="text-[#4E7D59]" />
             </div>
             <div className="font-serif text-3xl text-[#1E1D1B]">{deliveredOrders}</div>
@@ -119,7 +321,7 @@ export function Admin() {
 
           <div className="bg-[#FCFAF7] border border-[#EAE3D9] p-5 rounded-[2px]">
             <div className="flex items-center justify-between text-[#8C847A] mb-2">
-              <span className="text-xs uppercase tracking-wider">Total Revenue</span>
+              <span className="text-xs uppercase tracking-wider">Total Sales</span>
               <span className="text-sm font-serif font-bold text-[#9E6D65]">৳</span>
             </div>
             <div className="font-serif text-3xl text-[#1E1D1B]">৳{totalRevenue.toLocaleString()}</div>
@@ -127,10 +329,10 @@ export function Admin() {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex gap-4 border-b border-[#EAE3D9]">
+        <div className="flex flex-wrap gap-3 sm:gap-6 border-b border-[#EAE3D9] pb-px">
           <button
             onClick={() => setActiveTab('orders')}
-            className={`pb-3 text-sm uppercase tracking-wider font-medium border-b-2 transition-colors ${
+            className={`pb-3 text-xs sm:text-sm uppercase tracking-wider font-medium border-b-2 transition-colors ${
               activeTab === 'orders'
                 ? 'border-[#1E1D1B] text-[#1E1D1B]'
                 : 'border-transparent text-[#8C847A] hover:text-[#1E1D1B]'
@@ -138,19 +340,34 @@ export function Admin() {
           >
             Customer Orders ({orders.length})
           </button>
+          
           <button
             onClick={() => setActiveTab('inventory')}
-            className={`pb-3 text-sm uppercase tracking-wider font-medium border-b-2 transition-colors ${
+            className={`pb-3 text-xs sm:text-sm uppercase tracking-wider font-medium border-b-2 transition-colors ${
               activeTab === 'inventory'
                 ? 'border-[#1E1D1B] text-[#1E1D1B]'
                 : 'border-transparent text-[#8C847A] hover:text-[#1E1D1B]'
             }`}
           >
-            Live Inventory ({products.length})
+            Store Inventory ({products.length})
+          </button>
+
+          <button
+            onClick={() => {
+              resetForm();
+              setActiveTab('add-product');
+            }}
+            className={`pb-3 text-xs sm:text-sm uppercase tracking-wider font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
+              activeTab === 'add-product'
+                ? 'border-[#9E6D65] text-[#9E6D65]'
+                : 'border-transparent text-[#8C847A] hover:text-[#9E6D65]'
+            }`}
+          >
+            <Plus size={15} /> {editingProduct ? 'Edit Product' : 'Add New Product'}
           </button>
         </div>
 
-        {/* Tab 1: Orders Table */}
+        {/* ================= TAB 1: ORDERS ================= */}
         {activeTab === 'orders' && (
           <div className="space-y-4">
             {loading ? (
@@ -165,11 +382,12 @@ export function Admin() {
                   <thead className="bg-[#F2ECE5] text-[#5C554E] uppercase tracking-wider text-[10px] border-b border-[#EAE3D9]">
                     <tr>
                       <th className="py-3 px-4">Order ID & Date</th>
-                      <th className="py-3 px-4">Customer Info</th>
-                      <th className="py-3 px-4">Items</th>
+                      <th className="py-3 px-4">Customer Details</th>
+                      <th className="py-3 px-4">Purchased Items</th>
                       <th className="py-3 px-4">Payment</th>
-                      <th className="py-3 px-4">Total</th>
-                      <th className="py-3 px-4">Status & Action</th>
+                      <th className="py-3 px-4">Total Amount</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EAE3D9]">
@@ -204,7 +422,7 @@ export function Admin() {
                             </div>
                           </td>
                           <td className="py-3 px-4">
-                            <span className="inline-block px-2 py-0.5 bg-[#EAE3D9] text-[#1E1D1B] rounded-[2px] text-[10px] uppercase tracking-wider">
+                            <span className="inline-block px-2 py-0.5 bg-[#EAE3D9] text-[#1E1D1B] rounded-[2px] text-[10px] uppercase tracking-wider font-mono">
                               {order.paymentMethod || 'COD'}
                             </span>
                           </td>
@@ -212,20 +430,35 @@ export function Admin() {
                             ৳{Number(order.totalAmount || order.total || 0).toLocaleString()}
                           </td>
                           <td className="py-3 px-4">
-                            <div className="flex items-center gap-2">
-                              <select
-                                value={order.status || 'Confirmed'}
-                                onChange={(e) => handleUpdateStatus(orderRefId, e.target.value)}
-                                disabled={statusUpdating === orderRefId}
-                                className="bg-[#FAF8F5] border border-[#D5CCC0] text-[11px] py-1 px-2 rounded-[2px] text-[#1E1D1B] focus:outline-none focus:border-[#9E6D65]"
-                              >
-                                <option value="Confirmed">Confirmed</option>
-                                <option value="Processing">Processing</option>
-                                <option value="Shipped">Shipped</option>
-                                <option value="Delivered">Delivered</option>
-                                <option value="Cancelled">Cancelled</option>
-                              </select>
-                            </div>
+                            <select
+                              value={order.status || 'Confirmed'}
+                              onChange={(e) => handleUpdateStatus(orderRefId, e.target.value)}
+                              disabled={statusUpdating === orderRefId}
+                              className={`text-[11px] py-1 px-2 rounded-[2px] border font-medium focus:outline-none ${
+                                order.status === 'Delivered'
+                                  ? 'bg-[#EBF5EE] border-[#B7E4C7] text-[#2D6A4F]'
+                                  : order.status === 'Cancelled'
+                                  ? 'bg-[#FDF2F2] border-[#F1B5B5] text-[#9E2A2B]'
+                                  : order.status === 'Shipped'
+                                  ? 'bg-[#EBF2F7] border-[#B4D3E6] text-[#2B5D7D]'
+                                  : 'bg-[#FAF8F5] border-[#D5CCC0] text-[#1E1D1B]'
+                              }`}
+                            >
+                              <option value="Confirmed">Confirmed</option>
+                              <option value="Processing">Processing</option>
+                              <option value="Shipped">Shipped</option>
+                              <option value="Delivered">Delivered</option>
+                              <option value="Cancelled">Cancelled</option>
+                            </select>
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <button
+                              onClick={() => handleDeleteOrder(orderRefId)}
+                              title="Delete Order"
+                              className="p-1.5 text-[#8C847A] hover:text-[#9E2A2B] hover:bg-[#FDF2F2] rounded-[2px] transition-colors"
+                            >
+                              <Trash2 size={14} />
+                            </button>
                           </td>
                         </tr>
                       );
@@ -237,54 +470,467 @@ export function Admin() {
           </div>
         )}
 
-        {/* Tab 2: Inventory Table */}
+        {/* ================= TAB 2: INVENTORY & PRODUCTS ================= */}
         {activeTab === 'inventory' && (
-          <div className="overflow-x-auto border border-[#EAE3D9] bg-[#FCFAF7]">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#F2ECE5] text-[#5C554E] uppercase tracking-wider text-[10px] border-b border-[#EAE3D9]">
-                <tr>
-                  <th className="py-3 px-4">Product ID</th>
-                  <th className="py-3 px-4">Brand & Name</th>
-                  <th className="py-3 px-4">Category</th>
-                  <th className="py-3 px-4">Price</th>
-                  <th className="py-3 px-4">Stock In Database</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#EAE3D9]">
-                {products.map((p) => (
-                  <tr key={p.id} className="hover:bg-[#FAF8F5] transition-colors">
-                    <td className="py-3 px-4 font-mono text-[#8C847A]">{p.id}</td>
-                    <td className="py-3 px-4">
-                      <div className="text-[10px] uppercase tracking-wider text-[#9E6D65] font-medium">{p.brand}</div>
-                      <div className="font-serif text-[#1E1D1B] text-sm">{p.name}</div>
-                    </td>
-                    <td className="py-3 px-4 text-[#6B635A]">{p.category}</td>
-                    <td className="py-3 px-4 font-serif text-[#1E1D1B]">
-                      {p.salePrice ? (
-                        <span>
-                          ৳{p.salePrice} <span className="line-through text-[#8C847A] text-xs">৳{p.price}</span>
-                        </span>
-                      ) : (
-                        <span>৳{p.price}</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4">
-                      <span
-                        className={`inline-block px-2 py-0.5 rounded-[2px] font-mono text-[11px] ${
-                          p.stock > 5
-                            ? 'bg-[#E5ECE3] text-[#345237]'
-                            : p.stock > 0
-                            ? 'bg-[#F7EFE4] text-[#8C5D23]'
-                            : 'bg-[#F7E5E5] text-[#8C2323]'
-                        }`}
-                      >
-                        {p.stock} units
-                      </span>
-                    </td>
+          <div className="space-y-4">
+            
+            {/* Search Bar & Add Button */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-[#FCFAF7] p-3 border border-[#EAE3D9]">
+              <div className="relative flex-1">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8C847A]" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search products by title, brand, or category..."
+                  className="w-full pl-9 pr-3 py-1.5 bg-[#FAF8F5] border border-[#D5CCC0] rounded-[2px] text-xs text-[#1E1D1B] placeholder-[#8C847A] focus:outline-none focus:border-[#9E6D65]"
+                />
+              </div>
+              <button
+                onClick={() => {
+                  resetForm();
+                  setActiveTab('add-product');
+                }}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#9E6D65] hover:bg-[#7D514A] text-white text-xs uppercase tracking-wider font-medium rounded-[2px] transition-colors"
+              >
+                <Plus size={14} /> Add New Product
+              </button>
+            </div>
+
+            {/* Products Table */}
+            <div className="overflow-x-auto border border-[#EAE3D9] bg-[#FCFAF7]">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-[#F2ECE5] text-[#5C554E] uppercase tracking-wider text-[10px] border-b border-[#EAE3D9]">
+                  <tr>
+                    <th className="py-3 px-4">Image</th>
+                    <th className="py-3 px-4">Brand & Name</th>
+                    <th className="py-3 px-4">Category</th>
+                    <th className="py-3 px-4">Price</th>
+                    <th className="py-3 px-4">Stock</th>
+                    <th className="py-3 px-4">Badges</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[#EAE3D9]">
+                  {filteredProducts.map((p) => {
+                    const imgUrl = (p.images && p.images[0]) || '/images/products/cerave-hydrating-cleanser.svg';
+                    return (
+                      <tr key={p.id} className="hover:bg-[#FAF8F5] transition-colors">
+                        <td className="py-3 px-4">
+                          <img
+                            src={imgUrl}
+                            alt={p.name}
+                            className="w-10 h-12 object-cover border border-[#EAE3D9] bg-[#F4EFEA] rounded-[2px]"
+                            onError={(e) => {
+                              e.target.src = '/images/products/cerave-hydrating-cleanser.svg';
+                            }}
+                          />
+                        </td>
+                        <td className="py-3 px-4 max-w-xs">
+                          <div className="text-[10px] uppercase tracking-wider text-[#9E6D65] font-medium">{p.brand}</div>
+                          <div className="font-serif text-[#1E1D1B] text-sm line-clamp-1">{p.name}</div>
+                          <div className="text-[10px] text-[#8C847A] font-mono">{p.id}</div>
+                        </td>
+                        <td className="py-3 px-4 text-[#6B635A] font-medium">{p.category}</td>
+                        <td className="py-3 px-4 font-serif text-[#1E1D1B]">
+                          {p.salePrice ? (
+                            <div>
+                              <span className="font-semibold">৳{p.salePrice}</span>
+                              <span className="ml-1 line-through text-[#8C847A] text-[11px]">৳{p.price}</span>
+                            </div>
+                          ) : (
+                            <span className="font-semibold">৳{p.price}</span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4">
+                          <span
+                            className={`inline-block px-2 py-0.5 rounded-[2px] font-mono text-[11px] font-semibold ${
+                              p.stock > 5
+                                ? 'bg-[#E5ECE3] text-[#345237]'
+                                : p.stock > 0
+                                ? 'bg-[#F7EFE4] text-[#8C5D23]'
+                                : 'bg-[#F7E5E5] text-[#8C2323]'
+                            }`}
+                          >
+                            {p.stock} in stock
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 space-x-1">
+                          {p.isBestseller && (
+                            <span className="inline-block px-1.5 py-0.5 bg-[#FAF2DE] text-[#87651C] text-[9px] uppercase tracking-wider rounded-[2px]">
+                              Bestseller
+                            </span>
+                          )}
+                          {p.isNew && (
+                            <span className="inline-block px-1.5 py-0.5 bg-[#EBF2F7] text-[#2B5D7D] text-[9px] uppercase tracking-wider rounded-[2px]">
+                              New
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              onClick={() => startEditProduct(p)}
+                              title="Edit Product"
+                              className="p-1.5 text-[#5C554E] hover:text-[#1E1D1B] hover:bg-[#EAE3D9] rounded-[2px] transition-colors"
+                            >
+                              <Edit3 size={14} />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteProduct(p.id, p.name)}
+                              title="Delete Product"
+                              className="p-1.5 text-[#8C847A] hover:text-[#9E2A2B] hover:bg-[#FDF2F2] rounded-[2px] transition-colors"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+          </div>
+        )}
+
+        {/* ================= TAB 3: ADD / EDIT PRODUCT FORM ================= */}
+        {activeTab === 'add-product' && (
+          <div className="bg-[#FCFAF7] border border-[#EAE3D9] p-6 sm:p-8 rounded-[2px] max-w-4xl mx-auto">
+            <div className="flex items-center justify-between border-b border-[#EAE3D9] pb-4 mb-6">
+              <div>
+                <h2 className="font-serif text-2xl text-[#1E1D1B]">
+                  {editingProduct ? `Edit Product: ${editingProduct.name}` : 'Add New Skincare / Beauty Product'}
+                </h2>
+                <p className="text-xs text-[#7A736B] mt-0.5">
+                  Save directly to Firestore. Changes will appear live on your storefront instantly.
+                </p>
+              </div>
+              {editingProduct && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetForm();
+                    setActiveTab('inventory');
+                  }}
+                  className="text-xs text-[#8C847A] hover:text-[#1E1D1B] underline"
+                >
+                  Cancel Edit
+                </button>
+              )}
+            </div>
+
+            <form onSubmit={handleSaveProduct} className="space-y-6">
+              
+              {/* Row 1: Name & Brand */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs uppercase tracking-wider text-[#5C554E] font-medium mb-1.5">
+                    Product Title *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    placeholder="e.g. Daily Moisture Barrier Cream 100ml"
+                    className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#D5CCC0] rounded-[2px] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#9E6D65]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs uppercase tracking-wider text-[#5C554E] font-medium mb-1.5">
+                    Brand Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={formData.brand}
+                    onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
+                    placeholder="e.g. CeraVe, COSRX, or your custom brand"
+                    className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#D5CCC0] rounded-[2px] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#9E6D65]"
+                  />
+                </div>
+              </div>
+
+              {/* Row 2: Category & Custom Category */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs uppercase tracking-wider text-[#5C554E] font-medium mb-1.5">
+                    Category *
+                  </label>
+                  <select
+                    value={formData.category}
+                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                    className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#D5CCC0] rounded-[2px] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#9E6D65]"
+                  >
+                    {DEFAULT_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                    <option value="Custom">+ Custom Category</option>
+                  </select>
+                </div>
+
+                {formData.category === 'Custom' && (
+                  <div>
+                    <label className="block text-xs uppercase tracking-wider text-[#5C554E] font-medium mb-1.5">
+                      Enter Custom Category Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={formData.customCategory}
+                      onChange={(e) => setFormData({ ...formData, customCategory: e.target.value })}
+                      placeholder="e.g. Lip Care, Eye Care, Perfume..."
+                      className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#D5CCC0] rounded-[2px] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#9E6D65]"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Row 3: Prices & Stock */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs uppercase tracking-wider text-[#5C554E] font-medium mb-1.5">
+                    Regular Price (৳) *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    value={formData.price}
+                    onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                    placeholder="e.g. 2100"
+                    className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#D5CCC0] rounded-[2px] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#9E6D65]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs uppercase tracking-wider text-[#5C554E] font-medium mb-1.5">
+                    Sale Price (৳) <span className="text-[#8C847A]">(Optional)</span>
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={formData.salePrice}
+                    onChange={(e) => setFormData({ ...formData, salePrice: e.target.value })}
+                    placeholder="Leave empty if not on sale"
+                    className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#D5CCC0] rounded-[2px] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#9E6D65]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs uppercase tracking-wider text-[#5C554E] font-medium mb-1.5">
+                    Inventory Stock Quantity *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    value={formData.stock}
+                    onChange={(e) => setFormData({ ...formData, stock: e.target.value })}
+                    placeholder="e.g. 25"
+                    className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#D5CCC0] rounded-[2px] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#9E6D65]"
+                  />
+                </div>
+              </div>
+
+              {/* Row 4: Product Image (Upload File OR Image URL) */}
+              <div className="p-4 bg-[#FAF8F5] border border-[#EAE3D9] rounded-[2px] space-y-3">
+                <label className="block text-xs uppercase tracking-wider text-[#1E1D1B] font-medium">
+                  Product Image (File Upload or Direct Link)
+                </label>
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                  <div>
+                    <label className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#EAE3D9] hover:bg-[#D5CCC0] text-[#1E1D1B] text-xs uppercase tracking-wider font-medium rounded-[2px] cursor-pointer transition-colors">
+                      <Upload size={14} /> Upload Image from Computer
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleImageFileChange}
+                        className="hidden"
+                      />
+                    </label>
+                    <p className="text-[11px] text-[#8C847A] mt-1.5">
+                      Supports JPG, PNG, WebP, SVG (Max 2MB).
+                    </p>
+                  </div>
+
+                  <div>
+                    <span className="text-[11px] text-[#8C847A] uppercase tracking-wider block mb-1">
+                      Or Paste Image URL:
+                    </span>
+                    <input
+                      type="url"
+                      value={formData.imageUrl}
+                      onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
+                      placeholder="https://example.com/product-image.jpg"
+                      className="w-full px-3 py-2 bg-[#FCFAF7] border border-[#D5CCC0] rounded-[2px] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#9E6D65]"
+                    />
+                  </div>
+                </div>
+
+                {/* Preview Image */}
+                {formData.imageUrl && (
+                  <div className="pt-2 flex items-center gap-3">
+                    <span className="text-xs text-[#5C554E]">Image Preview:</span>
+                    <img
+                      src={formData.imageUrl}
+                      alt="Preview"
+                      className="w-16 h-20 object-cover border border-[#D5CCC0] bg-white rounded-[2px]"
+                      onError={(e) => {
+                        e.target.src = '/images/products/cerave-hydrating-cleanser.svg';
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Row 5: Sizes & Skin Types */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs uppercase tracking-wider text-[#5C554E] font-medium mb-1.5">
+                    Available Sizes (Comma separated)
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.sizes}
+                    onChange={(e) => setFormData({ ...formData, sizes: e.target.value })}
+                    placeholder="e.g. 50ml, 100ml, 236ml"
+                    className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#D5CCC0] rounded-[2px] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#9E6D65]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs uppercase tracking-wider text-[#5C554E] font-medium mb-1.5">
+                    Suitable Skin Types
+                  </label>
+                  <div className="flex flex-wrap gap-3 pt-1">
+                    {ALL_SKIN_TYPES.map((st) => (
+                      <label key={st} className="flex items-center gap-1.5 text-xs text-[#1E1D1B] capitalize cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={formData.skinTypes.includes(st)}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setFormData({ ...formData, skinTypes: [...formData.skinTypes, st] });
+                            } else {
+                              setFormData({ ...formData, skinTypes: formData.skinTypes.filter((x) => x !== st) });
+                            }
+                          }}
+                          className="rounded-[2px] text-[#9E6D65] focus:ring-0"
+                        />
+                        {st}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Row 6: Short & Full Description */}
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs uppercase tracking-wider text-[#5C554E] font-medium mb-1.5">
+                    Short Description (1 sentence for cards)
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.shortDescription}
+                    onChange={(e) => setFormData({ ...formData, shortDescription: e.target.value })}
+                    placeholder="e.g. Gentle barrier-restoring lotion wash with 3 essential ceramides."
+                    className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#D5CCC0] rounded-[2px] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#9E6D65]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs uppercase tracking-wider text-[#5C554E] font-medium mb-1.5">
+                    Full Editorial Description
+                  </label>
+                  <textarea
+                    rows="3"
+                    value={formData.description}
+                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                    placeholder="Detailed explanation of clinical benefits, formula philosophy, and texture..."
+                    className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#D5CCC0] rounded-[2px] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#9E6D65]"
+                  ></textarea>
+                </div>
+              </div>
+
+              {/* Row 7: Ingredients & How to use */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs uppercase tracking-wider text-[#5C554E] font-medium mb-1.5">
+                    Ingredients List
+                  </label>
+                  <textarea
+                    rows="2"
+                    value={formData.ingredients}
+                    onChange={(e) => setFormData({ ...formData, ingredients: e.target.value })}
+                    placeholder="Aqua, Glycerin, Niacinamide, Sodium Hyaluronate..."
+                    className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#D5CCC0] rounded-[2px] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#9E6D65]"
+                  ></textarea>
+                </div>
+
+                <div>
+                  <label className="block text-xs uppercase tracking-wider text-[#5C554E] font-medium mb-1.5">
+                    How To Use Instructions
+                  </label>
+                  <textarea
+                    rows="2"
+                    value={formData.howToUse}
+                    onChange={(e) => setFormData({ ...formData, howToUse: e.target.value })}
+                    placeholder="Dispense 2-3 drops onto damp skin every morning and night..."
+                    className="w-full px-3 py-2 bg-[#FAF8F5] border border-[#D5CCC0] rounded-[2px] text-xs text-[#1E1D1B] focus:outline-none focus:border-[#9E6D65]"
+                  ></textarea>
+                </div>
+              </div>
+
+              {/* Row 8: Badges toggles */}
+              <div className="flex items-center gap-6 pt-2">
+                <label className="flex items-center gap-2 text-xs font-medium text-[#1E1D1B] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formData.isBestseller}
+                    onChange={(e) => setFormData({ ...formData, isBestseller: e.target.checked })}
+                    className="rounded-[2px] text-[#9E6D65] focus:ring-0"
+                  />
+                  Mark as Bestseller
+                </label>
+
+                <label className="flex items-center gap-2 text-xs font-medium text-[#1E1D1B] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formData.isNew}
+                    onChange={(e) => setFormData({ ...formData, isNew: e.target.checked })}
+                    className="rounded-[2px] text-[#9E6D65] focus:ring-0"
+                  />
+                  Mark as New Arrival
+                </label>
+              </div>
+
+              {/* Submit Buttons */}
+              <div className="pt-4 flex items-center justify-end gap-3 border-t border-[#EAE3D9]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetForm();
+                    setActiveTab('inventory');
+                  }}
+                  className="px-5 py-2.5 border border-[#D5CCC0] text-xs uppercase tracking-wider font-medium text-[#5C554E] hover:bg-[#F2ECE5] rounded-[2px] transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 bg-[#1E1D1B] hover:bg-[#9E6D65] text-[#FAF8F5] text-xs uppercase tracking-wider font-medium rounded-[2px] transition-colors shadow-sm"
+                >
+                  {editingProduct ? 'Save Product Changes' : 'Publish Product to Store'}
+                </button>
+              </div>
+
+            </form>
           </div>
         )}
 
