@@ -1,19 +1,44 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { 
-  collection, getDocs, doc, setDoc, updateDoc, deleteDoc, getDoc 
+  collection, getDocs, doc, setDoc, updateDoc, deleteDoc, getDoc, onSnapshot 
 } from 'firebase/firestore';
 import { db } from '../services/firebase';
 import { subscribeToAuthState, logoutAdmin, isAuthorizedAdmin } from '../services/authService';
 import { invalidateProductsCache } from '../services/productService';
-import { buildOrderTrackingPayload } from '../services/orderService';
+import { buildOrderTrackingPayload, syncOrderStockInTransaction } from '../services/orderService';
 import { AdminLogin } from '../components/admin/AdminLogin';
 import { downloadOrderInvoicePdf } from '../utils/invoicePdf';
 import { 
   Package, ShoppingBag, CheckCircle2, Clock, Truck, RefreshCw, 
   Trash2, Edit3, Plus, X, Upload, Image as ImageIcon, Search, 
-  Phone, MapPin, DollarSign, AlertCircle, ArrowUpRight, Sparkles, LogOut, Download 
+  Phone, MapPin, DollarSign, AlertCircle, ArrowUpRight, Sparkles, LogOut, Download,
+  Bell, BellRing, Volume2, VolumeX 
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+
+function playNewOrderChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+
+    [587.33, 880].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+      gain.gain.setValueAtTime(0.08, now + idx * 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.14);
+      osc.stop(now + idx * 0.14 + 0.36);
+    });
+  } catch {
+    // Ignore autoplay restriction errors
+  }
+}
 
 const DEFAULT_CATEGORIES = ['Cleanser', 'Serum', 'Moisturizer', 'Sunscreen', 'Makeup', 'Hair & Body'];
 const POPULAR_BRANDS = ['CeraVe', 'COSRX', 'Beauty of Joseon', 'La Roche-Posay', 'The Ordinary', 'Cetaphil', 'Neutrogena', 'Maybelline'];
@@ -29,6 +54,21 @@ export function Admin() {
   const [statusUpdating, setStatusUpdating] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [message, setMessage] = useState(null);
+  const [newOrderAlert, setNewOrderAlert] = useState(null);
+  const [unreadNewOrders, setUnreadNewOrders] = useState(0);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [desktopAlertsEnabled, setDesktopAlertsEnabled] = useState(
+    typeof Notification !== 'undefined' && Notification.permission === 'granted'
+  );
+
+  const knownOrderIdsRef = useRef(new Set());
+  const initialOrdersLoadedRef = useRef(false);
+  const syncingOrderIdsRef = useRef(new Set());
+  const soundEnabledRef = useRef(soundEnabled);
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
 
   // Edit Product Modal State
   const [editingProduct, setEditingProduct] = useState(null);
@@ -114,10 +154,161 @@ export function Admin() {
   }, []);
 
   useEffect(() => {
-    if (user) {
-      fetchDashboardData();
+    if (!user) {
+      initialOrdersLoadedRef.current = false;
+      knownOrderIdsRef.current = new Set();
+      return;
     }
+
+    setLoading(true);
+    let backfilledOnce = false;
+
+    const unsubOrders = onSnapshot(
+      collection(db, 'orders'),
+      async (ordersSnap) => {
+        const ordersList = [];
+        ordersSnap.forEach((d) => ordersList.push({ id: d.id, ...d.data() }));
+        ordersList.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+        setOrders(ordersList);
+        setLoading(false);
+
+        // Detect newly arriving orders after initial dashboard load
+        const currentIds = new Set();
+        const newlyArrived = [];
+        ordersList.forEach((o) => {
+          const refId = o.orderId || o.id;
+          currentIds.add(refId);
+          if (initialOrdersLoadedRef.current && !knownOrderIdsRef.current.has(refId)) {
+            newlyArrived.push(o);
+          }
+        });
+        knownOrderIdsRef.current = currentIds;
+
+        if (!initialOrdersLoadedRef.current) {
+          initialOrdersLoadedRef.current = true;
+        } else if (newlyArrived.length > 0) {
+          const latest = newlyArrived[0];
+          const latestId = latest.orderId || latest.id;
+          const customerName =
+            latest.customer?.fullName || latest.customerName || 'Customer';
+          const totalAmount = Number(
+            latest.pricing?.totalAmount ?? latest.totalAmount ?? latest.total ?? 0
+          );
+
+          setUnreadNewOrders((c) => c + newlyArrived.length);
+          setNewOrderAlert({
+            orderId: latestId,
+            customerName,
+            totalAmount
+          });
+
+          if (soundEnabledRef.current) {
+            playNewOrderChime();
+          }
+
+          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            try {
+              new Notification(`New Aureliaa Order: ${latestId}`, {
+                body: `${customerName} placed an order for ৳${totalAmount.toLocaleString()}`
+              });
+            } catch {
+              // Ignore notification errors on restricted environments
+            }
+          }
+        }
+
+        // Auto-sync stock for new orders marked stockSynced === false
+        const ordersNeedingStockSync = ordersList.filter((o) => {
+          const refId = o.orderId || o.id;
+          return (
+            o.stockSynced === false &&
+            o.status !== 'Cancelled' &&
+            !syncingOrderIdsRef.current.has(refId)
+          );
+        });
+
+        for (const order of ordersNeedingStockSync) {
+          const refId = order.orderId || order.id;
+          syncingOrderIdsRef.current.add(refId);
+          syncOrderStockInTransaction(order, 'deduct')
+            .then((didSync) => {
+              if (didSync) {
+                invalidateProductsCache();
+              }
+            })
+            .catch((syncErr) => {
+              console.warn('Auto stock deduction failed for', refId, syncErr.message);
+            })
+            .finally(() => {
+              syncingOrderIdsRef.current.delete(refId);
+            });
+        }
+
+        // Backfill missing orderTracking records once per session
+        if (!backfilledOnce && ordersList.length > 0) {
+          backfilledOnce = true;
+          try {
+            const trackingSnap = await getDocs(collection(db, 'orderTracking'));
+            const existingTrackingIds = new Set();
+            trackingSnap.forEach((d) => existingTrackingIds.add(d.id));
+            const missingOrders = ordersList.filter((o) => {
+              const refId = o.orderId || o.id;
+              return refId && !existingTrackingIds.has(refId);
+            });
+            await Promise.all(
+              missingOrders.map((o) => {
+                const refId = o.orderId || o.id;
+                return setDoc(doc(db, 'orderTracking', refId), buildOrderTrackingPayload(o));
+              })
+            );
+          } catch (syncErr) {
+            console.warn('Order tracking backfill skipped:', syncErr.message);
+          }
+        }
+      },
+      (err) => {
+        console.error('Realtime orders listener error:', err);
+        showNotification('Failed to listen for live orders: ' + err.message, 'error');
+        setLoading(false);
+      }
+    );
+
+    const unsubProducts = onSnapshot(
+      collection(db, 'products'),
+      (productsSnap) => {
+        const productsList = [];
+        productsSnap.forEach((d) => productsList.push({ id: d.id, ...d.data() }));
+        productsList.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+        setProducts(productsList);
+      },
+      (err) => {
+        console.warn('Realtime products listener error:', err.message);
+      }
+    );
+
+    return () => {
+      unsubOrders();
+      unsubProducts();
+    };
   }, [user]);
+
+  const handleToggleDesktopAlerts = async () => {
+    if (typeof Notification === 'undefined') {
+      showNotification('Desktop notifications are not supported in this browser.', 'error');
+      return;
+    }
+    if (Notification.permission === 'granted') {
+      setDesktopAlertsEnabled((prev) => !prev);
+      return;
+    }
+    const permission = await Notification.requestPermission();
+    if (permission === 'granted') {
+      setDesktopAlertsEnabled(true);
+      showNotification('Desktop alerts enabled! You will be notified when new orders arrive.');
+    } else {
+      showNotification('Notification permission was declined by the browser.', 'error');
+    }
+  };
 
   const handleLogout = async () => {
     try {
@@ -150,10 +341,30 @@ export function Admin() {
         console.warn('Failed to sync public tracking status:', trackErr.message);
       }
 
+      // Restore stock automatically if cancelled; re-deduct if re-activated
+      let stockNote = '';
+      try {
+        if (newStatus === 'Cancelled' && targetOrder.stockSynced === true) {
+          const restored = await syncOrderStockInTransaction(targetOrder, 'restore');
+          if (restored) {
+            invalidateProductsCache();
+            stockNote = ' (stock restored)';
+          }
+        } else if (newStatus !== 'Cancelled' && targetOrder.stockSynced === false) {
+          const deducted = await syncOrderStockInTransaction(targetOrder, 'deduct');
+          if (deducted) {
+            invalidateProductsCache();
+            stockNote = ' (stock deducted)';
+          }
+        }
+      } catch (stockErr) {
+        console.warn('Stock adjustment on status change skipped:', stockErr.message);
+      }
+
       setOrders((prev) =>
         prev.map((o) => (o.orderId === orderId || o.id === orderId ? { ...o, status: newStatus } : o))
       );
-      showNotification(`Order ${orderId} status changed to ${newStatus}`);
+      showNotification(`Order ${orderId} status changed to ${newStatus}${stockNote}`);
     } catch (err) {
       showNotification('Failed to update status: ' + err.message, 'error');
     } finally {
@@ -343,6 +554,46 @@ export function Admin() {
     <div className="bg-[#FAF8F5] min-h-screen py-8 px-4 sm:px-6 lg:px-8 font-sans">
       <div className="max-w-7xl mx-auto space-y-8">
         
+        {/* New Order Live Alert Banner */}
+        {newOrderAlert && (
+          <div className="p-4 bg-[#1E1D1B] text-[#FAF8F5] border border-[#9E6D65] rounded-[2px] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+            <div className="flex items-center gap-3 text-xs">
+              <div className="w-8 h-8 rounded-full bg-[#9E6D65] text-white flex items-center justify-center shrink-0">
+                <BellRing size={15} />
+              </div>
+              <div>
+                <p className="font-medium text-sm font-serif tracking-wide">
+                  New Order Received: <span className="font-mono">{newOrderAlert.orderId}</span>
+                </p>
+                <p className="text-[#C9BFB5] text-[11px]">
+                  {newOrderAlert.customerName} • Total ৳{newOrderAlert.totalAmount.toLocaleString()} • Stock auto-updated
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 self-end sm:self-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('orders');
+                  setUnreadNewOrders(0);
+                  setNewOrderAlert(null);
+                }}
+                className="px-3 py-1.5 bg-[#9E6D65] hover:bg-[#B8857D] text-white text-[11px] uppercase tracking-wider font-medium rounded-[2px] cursor-pointer"
+              >
+                View Order
+              </button>
+              <button
+                type="button"
+                onClick={() => setNewOrderAlert(null)}
+                className="p-1.5 text-[#A89B8D] hover:text-white cursor-pointer"
+                aria-label="Dismiss alert"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Notification Toast */}
         {message && (
           <div className={`p-4 rounded-[2px] text-xs font-medium flex items-center justify-between border transition-all ${
@@ -360,13 +611,38 @@ export function Admin() {
           <div>
             <div className="text-[11px] uppercase tracking-widest text-[#9E6D65] font-semibold mb-1 flex items-center gap-1.5">
               <Sparkles size={13} /> Aureliaa Master Control
+              <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 bg-[#EBF5EE] text-[#2D6A4F] rounded-[2px] text-[10px] font-medium normal-case tracking-normal">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#2D6A4F]" /> Live Sync
+              </span>
             </div>
             <h1 className="font-serif text-3xl sm:text-4xl text-[#1E1D1B]">Merchant Administration</h1>
             <p className="text-xs text-[#7A736B] mt-1">
               Signed in as <span className="font-medium text-[#1E1D1B]">{user.email}</span>
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleToggleDesktopAlerts}
+              title="Toggle desktop order alerts"
+              className={`inline-flex items-center gap-1.5 px-3 py-2 border text-xs uppercase tracking-wider font-medium transition-colors rounded-[2px] cursor-pointer ${
+                desktopAlertsEnabled
+                  ? 'border-[#B7E4C7] bg-[#EBF5EE] text-[#2D6A4F]'
+                  : 'border-[#D5CCC0] text-[#5C554E] hover:bg-[#F2ECE5]'
+              }`}
+            >
+              {desktopAlertsEnabled ? <BellRing size={13} /> : <Bell size={13} />}
+              {desktopAlertsEnabled ? 'Alerts On' : 'Enable Alerts'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSoundEnabled((prev) => !prev)}
+              title={soundEnabled ? 'Mute new order sound' : 'Enable new order sound'}
+              className="p-2 border border-[#D5CCC0] text-[#5C554E] hover:bg-[#F2ECE5] transition-colors rounded-[2px] cursor-pointer"
+              aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
+            >
+              {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+            </button>
             <button
               onClick={fetchDashboardData}
               className="inline-flex items-center gap-1.5 px-4 py-2 border border-[#D5CCC0] text-xs uppercase tracking-wider font-medium text-[#1E1D1B] hover:bg-[#F2ECE5] transition-colors rounded-[2px] cursor-pointer"
@@ -427,14 +703,22 @@ export function Admin() {
         {/* Navigation Tabs */}
         <div className="flex flex-wrap gap-3 sm:gap-6 border-b border-[#EAE3D9] pb-px">
           <button
-            onClick={() => setActiveTab('orders')}
-            className={`pb-3 text-xs sm:text-sm uppercase tracking-wider font-medium border-b-2 transition-colors ${
+            onClick={() => {
+              setActiveTab('orders');
+              setUnreadNewOrders(0);
+            }}
+            className={`pb-3 text-xs sm:text-sm uppercase tracking-wider font-medium border-b-2 transition-colors flex items-center gap-2 cursor-pointer ${
               activeTab === 'orders'
                 ? 'border-[#1E1D1B] text-[#1E1D1B]'
                 : 'border-transparent text-[#8C847A] hover:text-[#1E1D1B]'
             }`}
           >
-            Customer Orders ({orders.length})
+            <span>Customer Orders ({orders.length})</span>
+            {unreadNewOrders > 0 && (
+              <span className="px-1.5 py-0.5 bg-[#9E6D65] text-white text-[10px] rounded-full leading-none">
+                {unreadNewOrders} new
+              </span>
+            )}
           </button>
           
           <button
@@ -496,6 +780,11 @@ export function Admin() {
                             <div className="text-[10px] text-[#8C847A] font-sans">
                               {order.createdAt ? new Date(order.createdAt).toLocaleDateString() : 'N/A'}
                             </div>
+                            {order.stockSynced === true && (
+                              <span className="inline-block mt-1 px-1.5 py-0.5 bg-[#EBF5EE] text-[#2D6A4F] text-[9px] font-sans uppercase tracking-wider rounded-[2px]">
+                                Stock Synced
+                              </span>
+                            )}
                           </td>
                           <td className="py-3 px-4 space-y-0.5">
                             <div className="font-medium text-[#1E1D1B]">

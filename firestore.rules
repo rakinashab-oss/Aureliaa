@@ -59,6 +59,7 @@ rules_version = '2';
 //   - payment: map (required, immutable)
 //       - method: string (required, enum ["cod", "bkash", "nagad"])
 //       - status: string (required, 1-100 chars)
+//   - stockSynced: bool (optional; false on create; updated by admin when inventory is synchronized)
 //
 // Collection: orderTracking
 // Document ID: {orderId} (e.g., "AUR-261201-4821")
@@ -249,7 +250,7 @@ service cloud.firestore {
     function isValidOrder(data, orderId) {
       return hasOnlyAllowedFields([
           'orderId', 'status', 'createdAt', 'deliveryEstimate',
-          'customer', 'items', 'pricing', 'payment'
+          'customer', 'items', 'pricing', 'payment', 'stockSynced'
         ]) &&
         hasRequiredFields([
           'orderId', 'status', 'createdAt', 'deliveryEstimate',
@@ -263,7 +264,8 @@ service cloud.firestore {
         data.items is list && data.items.size() > 0 && data.items.size() <= 50 &&
         isValidOrderItem(data.items[0]) &&
         isValidPricingMap(data.pricing) &&
-        isValidPaymentMap(data.payment);
+        isValidPaymentMap(data.payment) &&
+        (!('stockSynced' in data) || data.stockSynced is bool);
     }
 
     function isValidOrderTracking(data, orderId) {
@@ -304,7 +306,8 @@ service cloud.firestore {
     match /orders/{orderId} {
       allow read: if isAdmin();
       allow create: if isValidOrder(request.resource.data, orderId) &&
-        request.resource.data.status == 'Confirmed';
+        request.resource.data.status == 'Confirmed' &&
+        (!('stockSynced' in request.resource.data) || request.resource.data.stockSynced == false);
       allow update: if isAdmin() &&
         isValidOrder(request.resource.data, orderId) &&
         areImmutableFieldsUnchanged([

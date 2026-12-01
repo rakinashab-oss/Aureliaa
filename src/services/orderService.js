@@ -1,4 +1,4 @@
-import { doc, setDoc, getDoc, updateDoc, increment, onSnapshot } from 'firebase/firestore';
+import { doc, setDoc, getDoc, updateDoc, runTransaction, onSnapshot } from 'firebase/firestore';
 import { db } from './firebase';
 
 /**
@@ -60,6 +60,7 @@ export async function createOrder(orderPayload) {
   const fullOrder = {
     orderId,
     status: 'Confirmed',
+    stockSynced: false,
     createdAt,
     deliveryEstimate: isDhaka
       ? '2 - 3 business days'
@@ -79,23 +80,13 @@ export async function createOrder(orderPayload) {
       console.warn('Could not save order tracking projection:', trackErr.message);
     }
 
-    // Decrement inventory for items in Firestore (requires admin/function rules if locked)
-    if (orderPayload.items && Array.isArray(orderPayload.items)) {
-      for (const item of orderPayload.items) {
-        const targetId = item.productId || item.id;
-        if (!targetId) continue;
-        try {
-          const productRef = doc(db, 'products', targetId);
-          const pSnap = await getDoc(productRef);
-          if (pSnap.exists()) {
-            await updateDoc(productRef, {
-              stock: increment(-Number(item.quantity || 1))
-            });
-          }
-        } catch (stockErr) {
-          console.warn('Could not decrement stock for item:', targetId, stockErr.message);
-        }
-      }
+    // Fire-and-forget serverless notification (Telegram / Email if configured in Vercel)
+    if (typeof fetch === 'function') {
+      fetch('/api/notify-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(fullOrder)
+      }).catch(() => {});
     }
   } catch (err) {
     console.warn('Firestore order save error (fallback to local):', err.message);
@@ -182,4 +173,51 @@ export function subscribeToOrderTracking(orderId, onUpdate, onError) {
       if (onError) onError(err);
     }
   );
+}
+
+/**
+ * Atomically deducts or restores product stock in Firestore for a given order
+ * and marks `stockSynced` on `orders/{orderId}` (intended for authenticated admin).
+ */
+export async function syncOrderStockInTransaction(order, direction = 'deduct') {
+  const orderId = order?.orderId || order?.id;
+  if (!orderId) return false;
+
+  const items = Array.isArray(order.items) ? order.items : [];
+  const orderRef = doc(db, 'orders', orderId);
+
+  return runTransaction(db, async (transaction) => {
+    const orderSnap = await transaction.get(orderRef);
+    if (!orderSnap.exists()) return false;
+
+    const currentOrder = orderSnap.data();
+    if (direction === 'deduct' && currentOrder.stockSynced === true) return false;
+    if (direction === 'restore' && currentOrder.stockSynced !== true) return false;
+
+    // Read all referenced product docs first (Firestore transaction requirement)
+    const productUpdates = [];
+    for (const item of items) {
+      const targetId = item.productId || item.id;
+      if (!targetId) continue;
+      const productRef = doc(db, 'products', targetId);
+      const pSnap = await transaction.get(productRef);
+      if (!pSnap.exists()) continue;
+
+      const qty = Math.max(1, Number(item.quantity || 1));
+      const currentStock = Number(pSnap.data().stock || 0);
+      const nextStock =
+        direction === 'deduct'
+          ? Math.max(0, currentStock - qty)
+          : currentStock + qty;
+
+      productUpdates.push({ productRef, nextStock });
+    }
+
+    // Apply all writes after reads
+    for (const { productRef, nextStock } of productUpdates) {
+      transaction.update(productRef, { stock: nextStock });
+    }
+    transaction.update(orderRef, { stockSynced: direction === 'deduct' });
+    return true;
+  });
 }
