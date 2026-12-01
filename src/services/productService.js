@@ -10,6 +10,10 @@ import { PRODUCTS, CATEGORIES, BRANDS, SKIN_TYPES } from '../data/products';
 // In-memory cache for fast snappy loads
 let cachedProducts = null;
 
+export function invalidateProductsCache() {
+  cachedProducts = null;
+}
+
 async function fetchAllProducts() {
   if (cachedProducts && cachedProducts.length > 0) {
     return cachedProducts;

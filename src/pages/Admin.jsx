@@ -3,10 +3,13 @@ import {
   collection, getDocs, doc, setDoc, updateDoc, deleteDoc, getDoc 
 } from 'firebase/firestore';
 import { db } from '../services/firebase';
+import { subscribeToAuthState, logoutAdmin, isAuthorizedAdmin } from '../services/authService';
+import { invalidateProductsCache } from '../services/productService';
+import { AdminLogin } from '../components/admin/AdminLogin';
 import { 
   Package, ShoppingBag, CheckCircle2, Clock, Truck, RefreshCw, 
   Trash2, Edit3, Plus, X, Upload, Image as ImageIcon, Search, 
-  Phone, MapPin, DollarSign, AlertCircle, ArrowUpRight, Sparkles 
+  Phone, MapPin, DollarSign, AlertCircle, ArrowUpRight, Sparkles, LogOut 
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -15,6 +18,8 @@ const POPULAR_BRANDS = ['CeraVe', 'COSRX', 'Beauty of Joseon', 'La Roche-Posay',
 const ALL_SKIN_TYPES = ['dry', 'oily', 'combination', 'sensitive'];
 
 export function Admin() {
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [orders, setOrders] = useState([]);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -76,8 +81,30 @@ export function Admin() {
   };
 
   useEffect(() => {
-    fetchDashboardData();
+    const unsubscribe = subscribeToAuthState((currentUser) => {
+      if (currentUser && isAuthorizedAdmin(currentUser)) {
+        setUser(currentUser);
+      } else {
+        setUser(null);
+      }
+      setAuthLoading(false);
+    });
+    return () => unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (user) {
+      fetchDashboardData();
+    }
+  }, [user]);
+
+  const handleLogout = async () => {
+    try {
+      await logoutAdmin();
+    } catch (err) {
+      showNotification('Failed to sign out: ' + err.message, 'error');
+    }
+  };
 
   // Update Order Status
   const handleUpdateStatus = async (orderId, newStatus) => {
@@ -113,8 +140,8 @@ export function Admin() {
     const file = e.target.files[0];
     if (!file) return;
 
-    if (file.size > 2 * 1024 * 1024) {
-      alert('Please upload an image smaller than 2MB.');
+    if (file.size > 700 * 1024) {
+      alert('Please upload an image smaller than 700KB (or paste an image URL instead).');
       return;
     }
 
@@ -193,6 +220,7 @@ export function Admin() {
 
     try {
       await setDoc(doc(db, 'products', productId), productPayload, { merge: true });
+      invalidateProductsCache();
       showNotification(editingProduct ? 'Product updated successfully!' : 'New product published to store!');
       resetForm();
       setActiveTab('inventory');
@@ -231,6 +259,7 @@ export function Admin() {
     if (!window.confirm(`Are you sure you want to delete "${productName}" from your store?`)) return;
     try {
       await deleteDoc(doc(db, 'products', productId));
+      invalidateProductsCache();
       setProducts((prev) => prev.filter((p) => p.id !== productId));
       showNotification(`"${productName}" was removed from the store.`);
     } catch (err) {
@@ -239,7 +268,10 @@ export function Admin() {
   };
 
   // Metrics
-  const totalRevenue = orders.reduce((sum, o) => sum + Number(o.totalAmount || o.total || 0), 0);
+  const totalRevenue = orders.reduce(
+    (sum, o) => sum + Number(o.pricing?.totalAmount ?? o.totalAmount ?? o.total ?? 0),
+    0
+  );
   const pendingOrders = orders.filter((o) => o.status === 'Confirmed' || o.status === 'Pending').length;
   const deliveredOrders = orders.filter((o) => o.status === 'Delivered').length;
 
@@ -251,6 +283,18 @@ export function Admin() {
       p.category?.toLowerCase().includes(q)
     );
   });
+
+  if (authLoading) {
+    return (
+      <div className="bg-[#FAF8F5] min-h-[75vh] flex items-center justify-center font-sans text-xs uppercase tracking-widest text-[#8C847A]">
+        Checking admin session...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AdminLogin />;
+  }
 
   return (
     <div className="bg-[#FAF8F5] min-h-screen py-8 px-4 sm:px-6 lg:px-8 font-sans">
@@ -275,11 +319,14 @@ export function Admin() {
               <Sparkles size={13} /> Aureliaa Master Control
             </div>
             <h1 className="font-serif text-3xl sm:text-4xl text-[#1E1D1B]">Merchant Administration</h1>
+            <p className="text-xs text-[#7A736B] mt-1">
+              Signed in as <span className="font-medium text-[#1E1D1B]">{user.email}</span>
+            </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               onClick={fetchDashboardData}
-              className="inline-flex items-center gap-1.5 px-4 py-2 border border-[#D5CCC0] text-xs uppercase tracking-wider font-medium text-[#1E1D1B] hover:bg-[#F2ECE5] transition-colors rounded-[2px]"
+              className="inline-flex items-center gap-1.5 px-4 py-2 border border-[#D5CCC0] text-xs uppercase tracking-wider font-medium text-[#1E1D1B] hover:bg-[#F2ECE5] transition-colors rounded-[2px] cursor-pointer"
             >
               <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Refresh
             </button>
@@ -290,6 +337,12 @@ export function Admin() {
             >
               View Live Store <ArrowUpRight size={13} />
             </Link>
+            <button
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 px-4 py-2 border border-[#E8A5A5] text-xs uppercase tracking-wider font-medium text-[#9E2A2B] hover:bg-[#FDF2F2] transition-colors rounded-[2px] cursor-pointer"
+            >
+              <LogOut size={13} /> Sign Out
+            </button>
           </div>
         </div>
 
@@ -403,13 +456,13 @@ export function Admin() {
                           </td>
                           <td className="py-3 px-4 space-y-0.5">
                             <div className="font-medium text-[#1E1D1B]">
-                              {order.customerName || `${order.firstName || ''} ${order.lastName || ''}`.trim() || 'Guest'}
+                              {order.customer?.fullName || order.customerName || `${order.firstName || ''} ${order.lastName || ''}`.trim() || 'Guest'}
                             </div>
                             <div className="text-[#6B635A] flex items-center gap-1 text-[11px]">
-                              <Phone size={11} /> {order.phone || 'N/A'}
+                              <Phone size={11} /> {order.customer?.phone || order.phone || 'N/A'}
                             </div>
                             <div className="text-[#8C847A] flex items-center gap-1 text-[10px]">
-                              <MapPin size={11} /> {order.address || ''}, {order.district || ''}
+                              <MapPin size={11} /> {order.customer?.address || order.address || ''}, {order.customer?.district || order.district || ''}
                             </div>
                           </td>
                           <td className="py-3 px-4">
@@ -423,11 +476,11 @@ export function Admin() {
                           </td>
                           <td className="py-3 px-4">
                             <span className="inline-block px-2 py-0.5 bg-[#EAE3D9] text-[#1E1D1B] rounded-[2px] text-[10px] uppercase tracking-wider font-mono">
-                              {order.paymentMethod || 'COD'}
+                              {order.payment?.method || order.paymentMethod || 'COD'}
                             </span>
                           </td>
                           <td className="py-3 px-4 font-medium text-[#1E1D1B] font-serif text-sm">
-                            ৳{Number(order.totalAmount || order.total || 0).toLocaleString()}
+                            ৳{Number(order.pricing?.totalAmount ?? order.totalAmount ?? order.total ?? 0).toLocaleString()}
                           </td>
                           <td className="py-3 px-4">
                             <select
@@ -754,7 +807,7 @@ export function Admin() {
                       />
                     </label>
                     <p className="text-[11px] text-[#8C847A] mt-1.5">
-                      Supports JPG, PNG, WebP, SVG (Max 2MB).
+                      Supports JPG, PNG, WebP, SVG (Max 700KB).
                     </p>
                   </div>
 

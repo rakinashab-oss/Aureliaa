@@ -32,8 +32,10 @@ export async function createOrder(orderPayload) {
     // Decrement inventory for items in Firestore
     if (orderPayload.items && Array.isArray(orderPayload.items)) {
       for (const item of orderPayload.items) {
+        const targetId = item.productId || item.id;
+        if (!targetId) continue;
         try {
-          const productRef = doc(db, 'products', item.id);
+          const productRef = doc(db, 'products', targetId);
           const pSnap = await getDoc(productRef);
           if (pSnap.exists()) {
             await updateDoc(productRef, {
@@ -41,7 +43,7 @@ export async function createOrder(orderPayload) {
             });
           }
         } catch (stockErr) {
-          console.warn('Could not decrement stock for item:', item.id, stockErr.message);
+          console.warn('Could not decrement stock for item:', targetId, stockErr.message);
         }
       }
     }

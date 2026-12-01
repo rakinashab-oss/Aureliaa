@@ -1,0 +1,289 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures:
+//
+// Collection: products
+// Document ID: {productId} (e.g., "aur-001", "aur-123456")
+// Fields:
+//   - id: string (required, immutable, must match {productId}, 1-100 chars)
+//   - name: string (required, 1-200 chars)
+//   - slug: string (required, 1-200 chars)
+//   - brand: string (required, 1-100 chars)
+//   - category: string (required, 1-100 chars)
+//   - price: number (required, > 0, <= 1000000)
+//   - salePrice: number | null (optional, if non-null must be > 0 and <= 1000000)
+//   - stock: number (required, >= 0, <= 1000000)
+//   - sizes: list of strings (required, max 20 items, each 1-50 chars)
+//   - skinTypes: list of strings (required, max 10 items, each 1-50 chars)
+//   - images: list of strings (required, 1-10 items, each 1-950000 chars for paths/URLs/base64)
+//   - shortDescription: string (required, 1-500 chars)
+//   - description: string (required, 1-5000 chars)
+//   - ingredients: string (required, 1-5000 chars)
+//   - howToUse: string (required, 1-2000 chars)
+//   - isAuthentic: bool (required)
+//   - isBestseller: bool (required)
+//   - isNew: bool (required)
+//   - updatedAt: string (optional, ISO 8601 date string, max 40 chars)
+//
+// Collection: orders
+// Document ID: {orderId} (e.g., "AUR-261201-4821")
+// Fields:
+//   - orderId: string (required, immutable, must match {orderId}, 5-50 chars)
+//   - status: string (required; "Confirmed" on create; enum ["Confirmed", "Processing", "Shipped", "Delivered", "Cancelled"] on update)
+//   - createdAt: string (required, immutable, ISO 8601 date string, max 40 chars)
+//   - deliveryEstimate: string (required, immutable, 1-150 chars)
+//   - customer: map (required, immutable)
+//       - fullName: string (required, 1-100 chars)
+//       - phone: string (required, 6-30 chars)
+//       - email: string (optional, empty or valid email, max 150 chars)
+//       - district: string (required, 1-80 chars)
+//       - address: string (required, 1-500 chars)
+//       - notes: string (optional, max 500 chars)
+//   - items: list of maps (required, immutable, 1-50 items)
+//       - productId: string (required, 1-100 chars)
+//       - slug: string (optional, max 150 chars)
+//       - name: string (required, 1-200 chars)
+//       - brand: string (optional, max 100 chars)
+//       - size: string (optional, max 50 chars)
+//       - quantity: number (required, >= 1, <= 100)
+//       - unitPrice: number (required, > 0, <= 1000000)
+//       - total: number (required, > 0, <= 10000000)
+//   - pricing: map (required, immutable)
+//       - subtotal: number (required, >= 0, <= 10000000)
+//       - shippingFee: number (required, >= 0, <= 10000)
+//       - totalAmount: number (required, > 0, <= 10010000)
+//   - payment: map (required, immutable)
+//       - method: string (required, enum ["cod", "bkash", "nagad"])
+//       - status: string (required, 1-100 chars)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the user is authenticated with a non-anonymous provider
+    function isNonAnonymousUser() {
+      return isAuthenticated() &&
+        'firebase' in request.auth.token &&
+        'sign_in_provider' in request.auth.token.firebase &&
+        request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    // Check if the user is an authenticated admin.
+    // Requires non-anonymous sign-in and either an `admin: true` custom claim
+    // or a non-empty auth token email.
+    // NOTE: If public customer sign-ups are added later, tighten this to check
+    // `request.auth.token.admin == true` or a specific verified admin email.
+    function isAdmin() {
+      return isNonAnonymousUser() &&
+        (
+          ('admin' in request.auth.token && request.auth.token.admin == true) ||
+          ('email' in request.auth.token &&
+           request.auth.token.email is string &&
+           request.auth.token.email.size() > 0)
+        );
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate email format
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate ISO 8601 date string format (YYYY-MM-DDTHH:MM:SS...)
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.size() <= 40 &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    // Validate positive number within bounds
+    function isPositiveNumber(val, maxVal) {
+      return val is number && val > 0 && val <= maxVal;
+    }
+
+    // Validate non-negative number within bounds
+    function isNonNegativeNumber(val, maxVal) {
+      return val is number && val >= 0 && val <= maxVal;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidProduct(data, productId) {
+      return hasOnlyAllowedFields([
+          'id', 'name', 'slug', 'brand', 'category', 'price', 'salePrice',
+          'stock', 'sizes', 'skinTypes', 'images', 'shortDescription',
+          'description', 'ingredients', 'howToUse', 'isAuthentic',
+          'isBestseller', 'isNew', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'id', 'name', 'slug', 'brand', 'category', 'price', 'stock',
+          'sizes', 'skinTypes', 'images', 'shortDescription', 'description',
+          'ingredients', 'howToUse', 'isAuthentic', 'isBestseller', 'isNew'
+        ]) &&
+        data.id is string && data.id == productId && data.id.size() > 0 && data.id.size() <= 100 &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
+        data.slug is string && data.slug.size() > 0 && data.slug.size() <= 200 &&
+        data.brand is string && data.brand.size() > 0 && data.brand.size() <= 100 &&
+        data.category is string && data.category.size() > 0 && data.category.size() <= 100 &&
+        isPositiveNumber(data.price, 1000000) &&
+        (!('salePrice' in data) || data.salePrice == null || isPositiveNumber(data.salePrice, 1000000)) &&
+        isNonNegativeNumber(data.stock, 1000000) &&
+        data.sizes is list && data.sizes.size() <= 20 &&
+        (data.sizes.size() == 0 || (data.sizes[0] is string && data.sizes[0].size() > 0 && data.sizes[0].size() <= 50)) &&
+        data.skinTypes is list && data.skinTypes.size() <= 10 &&
+        (data.skinTypes.size() == 0 || (data.skinTypes[0] is string && data.skinTypes[0].size() > 0 && data.skinTypes[0].size() <= 50)) &&
+        data.images is list && data.images.size() >= 1 && data.images.size() <= 10 &&
+        data.images[0] is string && data.images[0].size() > 0 && data.images[0].size() <= 950000 &&
+        data.shortDescription is string && data.shortDescription.size() > 0 && data.shortDescription.size() <= 500 &&
+        data.description is string && data.description.size() > 0 && data.description.size() <= 5000 &&
+        data.ingredients is string && data.ingredients.size() > 0 && data.ingredients.size() <= 5000 &&
+        data.howToUse is string && data.howToUse.size() > 0 && data.howToUse.size() <= 2000 &&
+        data.isAuthentic is bool &&
+        data.isBestseller is bool &&
+        data.isNew is bool &&
+        (!('updatedAt' in data) || isValidDateString(data.updatedAt));
+    }
+
+    function isValidCustomerMap(customer) {
+      return customer is map &&
+        customer.keys().hasOnly(['fullName', 'phone', 'email', 'district', 'address', 'notes']) &&
+        customer.keys().hasAll(['fullName', 'phone', 'district', 'address']) &&
+        customer.fullName is string && customer.fullName.size() > 0 && customer.fullName.size() <= 100 &&
+        customer.phone is string && customer.phone.size() >= 6 && customer.phone.size() <= 30 &&
+        (!('email' in customer) || (
+          customer.email is string &&
+          customer.email.size() <= 150 &&
+          (customer.email == '' || isValidEmail(customer.email))
+        )) &&
+        customer.district is string && customer.district.size() > 0 && customer.district.size() <= 80 &&
+        customer.address is string && customer.address.size() > 0 && customer.address.size() <= 500 &&
+        (!('notes' in customer) || (customer.notes is string && customer.notes.size() <= 500));
+    }
+
+    function isValidOrderItem(item) {
+      return item is map &&
+        item.keys().hasOnly(['productId', 'slug', 'name', 'brand', 'size', 'quantity', 'unitPrice', 'total']) &&
+        item.keys().hasAll(['productId', 'name', 'quantity', 'unitPrice', 'total']) &&
+        item.productId is string && item.productId.size() > 0 && item.productId.size() <= 100 &&
+        (!('slug' in item) || (item.slug is string && item.slug.size() <= 150)) &&
+        item.name is string && item.name.size() > 0 && item.name.size() <= 200 &&
+        (!('brand' in item) || (item.brand is string && item.brand.size() <= 100)) &&
+        (!('size' in item) || (item.size is string && item.size.size() <= 50)) &&
+        item.quantity is number && item.quantity >= 1 && item.quantity <= 100 &&
+        isPositiveNumber(item.unitPrice, 1000000) &&
+        isPositiveNumber(item.total, 10000000);
+    }
+
+    function isValidPricingMap(pricing) {
+      return pricing is map &&
+        pricing.keys().hasOnly(['subtotal', 'shippingFee', 'totalAmount']) &&
+        pricing.keys().hasAll(['subtotal', 'shippingFee', 'totalAmount']) &&
+        isNonNegativeNumber(pricing.subtotal, 10000000) &&
+        isNonNegativeNumber(pricing.shippingFee, 10000) &&
+        isPositiveNumber(pricing.totalAmount, 10010000);
+    }
+
+    function isValidPaymentMap(payment) {
+      return payment is map &&
+        payment.keys().hasOnly(['method', 'status']) &&
+        payment.keys().hasAll(['method', 'status']) &&
+        payment.method in ['cod', 'bkash', 'nagad'] &&
+        payment.status is string && payment.status.size() > 0 && payment.status.size() <= 100;
+    }
+
+    function isValidOrderStatusTransition(previousStatus, newStatus) {
+      return previousStatus == newStatus ||
+        (previousStatus == 'Confirmed' && newStatus in ['Processing', 'Shipped', 'Delivered', 'Cancelled']) ||
+        (previousStatus == 'Processing' && newStatus in ['Confirmed', 'Shipped', 'Delivered', 'Cancelled']) ||
+        (previousStatus == 'Shipped' && newStatus in ['Processing', 'Delivered', 'Cancelled']) ||
+        (previousStatus == 'Delivered' && newStatus in ['Shipped', 'Cancelled']) ||
+        (previousStatus == 'Cancelled' && newStatus in ['Confirmed']);
+    }
+
+    function isValidOrder(data, orderId) {
+      return hasOnlyAllowedFields([
+          'orderId', 'status', 'createdAt', 'deliveryEstimate',
+          'customer', 'items', 'pricing', 'payment'
+        ]) &&
+        hasRequiredFields([
+          'orderId', 'status', 'createdAt', 'deliveryEstimate',
+          'customer', 'items', 'pricing', 'payment'
+        ]) &&
+        data.orderId is string && data.orderId == orderId && data.orderId.size() >= 5 && data.orderId.size() <= 50 &&
+        data.status in ['Confirmed', 'Processing', 'Shipped', 'Delivered', 'Cancelled'] &&
+        isValidDateString(data.createdAt) &&
+        data.deliveryEstimate is string && data.deliveryEstimate.size() > 0 && data.deliveryEstimate.size() <= 150 &&
+        isValidCustomerMap(data.customer) &&
+        data.items is list && data.items.size() > 0 && data.items.size() <= 50 &&
+        isValidOrderItem(data.items[0]) &&
+        isValidPricingMap(data.pricing) &&
+        isValidPaymentMap(data.payment);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Public catalog read for shoppers; strict admin-only writes
+    match /products/{productId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidProduct(request.resource.data, productId);
+      allow update: if isAdmin() &&
+        isValidProduct(request.resource.data, productId) &&
+        areImmutableFieldsUnchanged(['id']);
+      allow delete: if isAdmin();
+    }
+
+    // Guest checkout creation with strict validation; admin-only read/manage/delete
+    match /orders/{orderId} {
+      allow read: if isAdmin();
+      allow create: if isValidOrder(request.resource.data, orderId) &&
+        request.resource.data.status == 'Confirmed';
+      allow update: if isAdmin() &&
+        isValidOrder(request.resource.data, orderId) &&
+        areImmutableFieldsUnchanged([
+          'orderId', 'createdAt', 'deliveryEstimate',
+          'customer', 'items', 'pricing', 'payment'
+        ]) &&
+        'status' in resource.data &&
+        isValidOrderStatusTransition(resource.data.status, request.resource.data.status);
+      allow delete: if isAdmin();
+    }
+  }
+}
