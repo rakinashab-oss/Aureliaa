@@ -57,6 +57,29 @@ export async function createOrder(orderPayload) {
   const isDhaka = district.toLowerCase().includes('dhaka');
   const createdAt = new Date().toISOString();
 
+  const rawCustomer = orderPayload.customer || {};
+  const sanitizedOrderPayload = {
+    ...orderPayload,
+    customer: {
+      fullName: String(rawCustomer.fullName || orderPayload.customerName || 'Customer').trim().slice(0, 100),
+      phone: String(rawCustomer.phone || orderPayload.phone || '').trim().slice(0, 30),
+      email: String(rawCustomer.email || '').trim().slice(0, 150),
+      district: String(district).trim().slice(0, 80),
+      address: String(rawCustomer.address || orderPayload.address || '').trim().slice(0, 500),
+      notes: String(rawCustomer.notes || '').trim().slice(0, 500)
+    },
+    items: (Array.isArray(orderPayload.items) ? orderPayload.items : []).map((it) => ({
+      productId: String(it.productId || it.id || 'item'),
+      slug: String(it.slug || ''),
+      name: String(it.name || 'Product').slice(0, 200),
+      brand: String(it.brand || 'Aureliaa').slice(0, 100),
+      size: String(it.size || 'Standard').slice(0, 50),
+      quantity: Math.max(1, Number(it.quantity || 1)),
+      unitPrice: Math.max(1, Number(it.unitPrice ?? it.price ?? 1)),
+      total: Math.max(1, Number(it.total ?? (it.unitPrice || it.price || 1) * (it.quantity || 1)))
+    }))
+  };
+
   const fullOrder = {
     orderId,
     status: 'Confirmed',
@@ -65,31 +88,35 @@ export async function createOrder(orderPayload) {
     deliveryEstimate: isDhaka
       ? '2 - 3 business days'
       : '3 - 5 business days across Bangladesh',
-    ...orderPayload
+    ...sanitizedOrderPayload
   };
 
   // 1. Persist private order and public non-PII tracking projection in Firestore
   try {
     const orderDocRef = doc(db, 'orders', orderId);
     await setDoc(orderDocRef, fullOrder);
-
-    try {
-      const trackingPayload = buildOrderTrackingPayload(fullOrder, 'Confirmed');
-      await setDoc(doc(db, 'orderTracking', orderId), trackingPayload);
-    } catch (trackErr) {
-      console.warn('Could not save order tracking projection:', trackErr.message);
-    }
-
-    // Fire-and-forget serverless notification (Telegram / Email if configured in Vercel)
-    if (typeof fetch === 'function') {
-      fetch('/api/notify-order', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(fullOrder)
-      }).catch(() => {});
-    }
   } catch (err) {
-    console.warn('Firestore order save error (fallback to local):', err.message);
+    console.error('Firestore order save failed:', err);
+    return {
+      success: false,
+      error: 'Could not submit order to server. Please check your internet connection or details and try again.'
+    };
+  }
+
+  try {
+    const trackingPayload = buildOrderTrackingPayload(fullOrder, 'Confirmed');
+    await setDoc(doc(db, 'orderTracking', orderId), trackingPayload);
+  } catch (trackErr) {
+    console.warn('Could not save order tracking projection:', trackErr.message);
+  }
+
+  // Fire-and-forget serverless notification (Telegram / Email if configured in Vercel)
+  if (typeof fetch === 'function') {
+    fetch('/api/notify-order', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(fullOrder)
+    }).catch(() => {});
   }
 
   // 2. Always persist locally for immediate session viewing

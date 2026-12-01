@@ -118,7 +118,7 @@ export function Checkout() {
         await clearCart();
         navigate(`/order-success/${result.orderId}`, { state: { order: result.order } });
       } else {
-        setErrorMessage('Failed to place order. Please try again or reach our hotline.');
+        setErrorMessage(result.error || 'Failed to place order. Please try again or reach our hotline.');
       }
     } catch (err) {
       console.error(err);
