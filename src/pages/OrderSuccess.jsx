@@ -1,13 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useLocation, Link } from 'react-router-dom';
-import { CheckCircle2, ShieldCheck, ArrowRight, Package, Truck, PhoneCall } from 'lucide-react';
+import { CheckCircle2, ShieldCheck, ArrowRight, Download } from 'lucide-react';
 import { getOrderById } from '../services/orderService';
+import { downloadOrderInvoicePdf } from '../utils/invoicePdf';
 
 export function OrderSuccess() {
   const { orderId } = useParams();
   const location = useLocation();
   const [order, setOrder] = useState(location.state?.order || null);
   const [isLoading, setIsLoading] = useState(!order);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState('');
 
   useEffect(() => {
     if (!order && orderId) {
@@ -39,6 +42,28 @@ export function OrderSuccess() {
   const items = order?.items || [];
   const paymentMethod = order?.payment?.method || 'cod';
 
+  const handleDownloadInvoice = async () => {
+    setPdfError('');
+    setIsDownloadingPdf(true);
+    try {
+      const invoiceOrder = order || {
+        orderId,
+        status: 'Confirmed',
+        createdAt: new Date().toISOString(),
+        customer,
+        items,
+        pricing,
+        payment: { method: paymentMethod }
+      };
+      await downloadOrderInvoicePdf(invoiceOrder);
+    } catch (err) {
+      console.error('Invoice generation failed:', err);
+      setPdfError('Could not generate PDF invoice. Please try again.');
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
+
   return (
     <div className="bg-[#FAF8F5] min-h-screen py-12 sm:py-16 font-sans">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -62,10 +87,24 @@ export function OrderSuccess() {
             Your authentic skincare selection has been booked with our Dhaka distribution hub. A concierge dispatch agent will verify your shipment before handover to courier.
           </p>
 
-          {/* Reference Pill */}
-          <div className="inline-block bg-[#F3ECE4] border border-[#E2DAD0] px-5 py-2.5 rounded-[2px] text-xs font-sans text-[#1E1D1B] mb-8">
-            Order Reference: <strong className="font-medium text-[#9E6D65]">{orderId}</strong>
+          {/* Reference Pill & PDF Invoice Download */}
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mb-8">
+            <div className="inline-block bg-[#F3ECE4] border border-[#E2DAD0] px-5 py-2.5 rounded-[2px] text-xs font-sans text-[#1E1D1B]">
+              Order Reference: <strong className="font-medium text-[#9E6D65]">{orderId}</strong>
+            </div>
+            <button
+              type="button"
+              onClick={handleDownloadInvoice}
+              disabled={isDownloadingPdf}
+              className="inline-flex items-center justify-center gap-2 bg-[#1E1D1B] hover:bg-[#9E6D65] disabled:opacity-60 text-[#FAF8F5] text-xs uppercase tracking-wider font-sans font-medium px-5 py-2.5 rounded-[2px] transition-colors cursor-pointer"
+            >
+              <Download size={14} />
+              {isDownloadingPdf ? 'Preparing Invoice...' : 'Download PDF Invoice'}
+            </button>
           </div>
+          {pdfError && (
+            <p className="text-xs text-[#9E2A2B] -mt-5 mb-6">{pdfError}</p>
+          )}
 
           {/* Logistics & Delivery timeframe */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-left p-5 bg-[#F8F5F0] border border-[#EAE3D9] rounded-[2px] mb-8 text-xs">
@@ -119,6 +158,18 @@ export function OrderSuccess() {
                     </div>
                   </div>
                 ))}
+                {pricing.subtotal !== undefined && (
+                  <div className="p-3 bg-[#FAF8F5] space-y-1.5 text-xs text-[#5C554E]">
+                    <div className="flex justify-between">
+                      <span>Subtotal</span>
+                      <span>৳{pricing.subtotal}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Shipping Fee</span>
+                      <span>{pricing.shippingFee === 0 ? 'Free' : `৳${pricing.shippingFee}`}</span>
+                    </div>
+                  </div>
+                )}
                 <div className="p-3 bg-[#FAF8F5] flex justify-between text-xs font-medium text-[#1E1D1B]">
                   <span>Total Amount</span>
                   <span>৳{pricing.totalAmount}</span>

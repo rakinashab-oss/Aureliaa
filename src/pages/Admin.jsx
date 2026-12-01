@@ -6,10 +6,11 @@ import { db } from '../services/firebase';
 import { subscribeToAuthState, logoutAdmin, isAuthorizedAdmin } from '../services/authService';
 import { invalidateProductsCache } from '../services/productService';
 import { AdminLogin } from '../components/admin/AdminLogin';
+import { downloadOrderInvoicePdf } from '../utils/invoicePdf';
 import { 
   Package, ShoppingBag, CheckCircle2, Clock, Truck, RefreshCw, 
   Trash2, Edit3, Plus, X, Upload, Image as ImageIcon, Search, 
-  Phone, MapPin, DollarSign, AlertCircle, ArrowUpRight, Sparkles, LogOut 
+  Phone, MapPin, DollarSign, AlertCircle, ArrowUpRight, Sparkles, LogOut, Download 
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -505,13 +506,22 @@ export function Admin() {
                             </select>
                           </td>
                           <td className="py-3 px-4 text-right">
-                            <button
-                              onClick={() => handleDeleteOrder(orderRefId)}
-                              title="Delete Order"
-                              className="p-1.5 text-[#8C847A] hover:text-[#9E2A2B] hover:bg-[#FDF2F2] rounded-[2px] transition-colors"
-                            >
-                              <Trash2 size={14} />
-                            </button>
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                onClick={() => downloadOrderInvoicePdf(order)}
+                                title="Download PDF Invoice"
+                                className="p-1.5 text-[#5C554E] hover:text-[#1E1D1B] hover:bg-[#EAE3D9] rounded-[2px] transition-colors cursor-pointer"
+                              >
+                                <Download size={14} />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteOrder(orderRefId)}
+                                title="Delete Order"
+                                className="p-1.5 text-[#8C847A] hover:text-[#9E2A2B] hover:bg-[#FDF2F2] rounded-[2px] transition-colors cursor-pointer"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
