@@ -12,6 +12,7 @@ import { ProductDetail } from './pages/ProductDetail';
 import { Cart } from './pages/Cart';
 import { Checkout } from './pages/Checkout';
 import { OrderSuccess } from './pages/OrderSuccess';
+import { TrackOrder } from './pages/TrackOrder';
 import { About } from './pages/About';
 import { Contact } from './pages/Contact';
 import { Admin } from './pages/Admin';
@@ -33,6 +34,8 @@ export default function App() {
               <Route path="/cart" element={<Cart />} />
               <Route path="/checkout" element={<Checkout />} />
               <Route path="/order-success/:orderId" element={<OrderSuccess />} />
+              <Route path="/track-order" element={<TrackOrder />} />
+              <Route path="/track-order/:orderId" element={<TrackOrder />} />
               <Route path="/about" element={<About />} />
               <Route path="/authenticity" element={<About />} />
               <Route path="/contact" element={<Contact />} />

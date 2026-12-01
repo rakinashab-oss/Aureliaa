@@ -60,6 +60,7 @@ export function Navbar() {
     { label: 'Moisturizers', href: '/shop?category=moisturizer' },
     { label: 'Sunscreens', href: '/shop?category=sunscreen' },
     { label: 'Authenticity', href: '/authenticity' },
+    { label: 'Track Order', href: '/track-order' },
     { label: 'About', href: '/about' },
     { label: 'Contact', href: '/contact' }
   ];
@@ -75,6 +76,10 @@ export function Navbar() {
           </div>
           <div className="hidden sm:flex items-center gap-4 text-[#C9BFB5]">
             <span>Free delivery across Bangladesh on orders over ৳3,000</span>
+            <span className="w-1 h-1 rounded-full bg-[#524B44]" />
+            <Link to="/track-order" className="hover:text-white transition-colors underline-offset-2 hover:underline">
+              Track Order
+            </Link>
             <span className="w-1 h-1 rounded-full bg-[#524B44]" />
             <Link to="/contact" className="hover:text-white transition-colors underline-offset-2 hover:underline">
               Help Desk

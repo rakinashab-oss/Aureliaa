@@ -5,6 +5,7 @@ import {
 import { db } from '../services/firebase';
 import { subscribeToAuthState, logoutAdmin, isAuthorizedAdmin } from '../services/authService';
 import { invalidateProductsCache } from '../services/productService';
+import { buildOrderTrackingPayload } from '../services/orderService';
 import { AdminLogin } from '../components/admin/AdminLogin';
 import { downloadOrderInvoicePdf } from '../utils/invoicePdf';
 import { 
@@ -67,6 +68,25 @@ export function Admin() {
       ordersList.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
       setOrders(ordersList);
 
+      // Sync any legacy orders that don't yet have an orderTracking doc
+      try {
+        const trackingSnap = await getDocs(collection(db, 'orderTracking'));
+        const existingTrackingIds = new Set();
+        trackingSnap.forEach((d) => existingTrackingIds.add(d.id));
+        const missingOrders = ordersList.filter((o) => {
+          const refId = o.orderId || o.id;
+          return refId && !existingTrackingIds.has(refId);
+        });
+        await Promise.all(
+          missingOrders.map((o) => {
+            const refId = o.orderId || o.id;
+            return setDoc(doc(db, 'orderTracking', refId), buildOrderTrackingPayload(o));
+          })
+        );
+      } catch (syncErr) {
+        console.warn('Order tracking backfill skipped:', syncErr.message);
+      }
+
       // 2. Fetch Products
       const productsSnap = await getDocs(collection(db, 'products'));
       const productsList = [];
@@ -113,6 +133,23 @@ export function Admin() {
     try {
       const orderRef = doc(db, 'orders', orderId);
       await updateDoc(orderRef, { status: newStatus });
+
+      const targetOrder = orders.find((o) => o.orderId === orderId || o.id === orderId) || { orderId };
+      try {
+        const trackingRef = doc(db, 'orderTracking', orderId);
+        const trackingSnap = await getDoc(trackingRef);
+        if (trackingSnap.exists()) {
+          await updateDoc(trackingRef, {
+            status: newStatus,
+            updatedAt: new Date().toISOString()
+          });
+        } else {
+          await setDoc(trackingRef, buildOrderTrackingPayload(targetOrder, newStatus));
+        }
+      } catch (trackErr) {
+        console.warn('Failed to sync public tracking status:', trackErr.message);
+      }
+
       setOrders((prev) =>
         prev.map((o) => (o.orderId === orderId || o.id === orderId ? { ...o, status: newStatus } : o))
       );
@@ -129,6 +166,11 @@ export function Admin() {
     if (!window.confirm(`Are you sure you want to permanently delete order ${orderId}?`)) return;
     try {
       await deleteDoc(doc(db, 'orders', orderId));
+      try {
+        await deleteDoc(doc(db, 'orderTracking', orderId));
+      } catch (trackErr) {
+        console.warn('Could not delete orderTracking record:', trackErr.message);
+      }
       setOrders((prev) => prev.filter((o) => o.orderId !== orderId && o.id !== orderId));
       showNotification(`Order ${orderId} deleted permanently.`);
     } catch (err) {

@@ -60,6 +60,19 @@ rules_version = '2';
 //       - method: string (required, enum ["cod", "bkash", "nagad"])
 //       - status: string (required, 1-100 chars)
 //
+// Collection: orderTracking
+// Document ID: {orderId} (e.g., "AUR-261201-4821")
+// Fields (non-PII public lookup projection):
+//   - orderId: string (required, immutable, must match {orderId}, 5-50 chars)
+//   - status: string (required; "Confirmed" on create; enum ["Confirmed", "Processing", "Shipped", "Delivered", "Cancelled"] on update)
+//   - district: string (required, immutable, 1-80 chars)
+//   - deliveryEstimate: string (required, immutable, 1-150 chars)
+//   - paymentMethod: string (required, immutable, enum ["cod", "bkash", "nagad"])
+//   - itemCount: number (required, immutable, >= 1, <= 500)
+//   - totalAmount: number (required, immutable, > 0, <= 10010000)
+//   - createdAt: string (required, immutable, ISO 8601 date string, max 40 chars)
+//   - updatedAt: string (required, ISO 8601 date string, max 40 chars)
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -228,12 +241,9 @@ service cloud.firestore {
     }
 
     function isValidOrderStatusTransition(previousStatus, newStatus) {
-      return previousStatus == newStatus ||
-        (previousStatus == 'Confirmed' && newStatus in ['Processing', 'Shipped', 'Delivered', 'Cancelled']) ||
-        (previousStatus == 'Processing' && newStatus in ['Confirmed', 'Shipped', 'Delivered', 'Cancelled']) ||
-        (previousStatus == 'Shipped' && newStatus in ['Processing', 'Delivered', 'Cancelled']) ||
-        (previousStatus == 'Delivered' && newStatus in ['Shipped', 'Cancelled']) ||
-        (previousStatus == 'Cancelled' && newStatus in ['Confirmed']);
+      return isAdmin() &&
+        previousStatus in ['Confirmed', 'Processing', 'Shipped', 'Delivered', 'Cancelled'] &&
+        newStatus in ['Confirmed', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
     }
 
     function isValidOrder(data, orderId) {
@@ -254,6 +264,26 @@ service cloud.firestore {
         isValidOrderItem(data.items[0]) &&
         isValidPricingMap(data.pricing) &&
         isValidPaymentMap(data.payment);
+    }
+
+    function isValidOrderTracking(data, orderId) {
+      return hasOnlyAllowedFields([
+          'orderId', 'status', 'district', 'deliveryEstimate',
+          'paymentMethod', 'itemCount', 'totalAmount', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'orderId', 'status', 'district', 'deliveryEstimate',
+          'paymentMethod', 'itemCount', 'totalAmount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.orderId is string && data.orderId == orderId && data.orderId.size() >= 5 && data.orderId.size() <= 50 &&
+        data.status in ['Confirmed', 'Processing', 'Shipped', 'Delivered', 'Cancelled'] &&
+        data.district is string && data.district.size() > 0 && data.district.size() <= 80 &&
+        data.deliveryEstimate is string && data.deliveryEstimate.size() > 0 && data.deliveryEstimate.size() <= 150 &&
+        data.paymentMethod in ['cod', 'bkash', 'nagad'] &&
+        data.itemCount is number && data.itemCount >= 1 && data.itemCount <= 500 &&
+        isPositiveNumber(data.totalAmount, 10010000) &&
+        isValidDateString(data.createdAt) &&
+        isValidDateString(data.updatedAt);
     }
 
     // ===============================================================
@@ -282,6 +312,23 @@ service cloud.firestore {
           'customer', 'items', 'pricing', 'payment'
         ]) &&
         'status' in resource.data &&
+        isValidOrderStatusTransition(resource.data.status, request.resource.data.status);
+      allow delete: if isAdmin();
+    }
+
+    // Public non-PII order status lookup by exact orderId; prevent listing/scraping
+    match /orderTracking/{orderId} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create: if isValidOrderTracking(request.resource.data, orderId) &&
+        (isAdmin() || request.resource.data.status == 'Confirmed');
+      allow update: if isAdmin() &&
+        isValidOrderTracking(request.resource.data, orderId) &&
+        areImmutableFieldsUnchanged([
+          'orderId', 'createdAt', 'district', 'deliveryEstimate',
+          'paymentMethod', 'itemCount', 'totalAmount'
+        ]) &&
+        ('status' in resource.data) &&
         isValidOrderStatusTransition(resource.data.status, request.resource.data.status);
       allow delete: if isAdmin();
     }

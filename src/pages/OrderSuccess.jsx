@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useLocation, Link } from 'react-router-dom';
-import { CheckCircle2, ShieldCheck, ArrowRight, Download } from 'lucide-react';
+import { CheckCircle2, ShieldCheck, ArrowRight, Download, Truck } from 'lucide-react';
 import { getOrderById } from '../services/orderService';
 import { downloadOrderInvoicePdf } from '../utils/invoicePdf';
 
@@ -192,14 +192,20 @@ export function OrderSuccess() {
           {/* Actions */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <Link
+              to={`/track-order/${encodeURIComponent(orderId)}`}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[#1E1D1B] hover:bg-[#9E6D65] text-[#FAF8F5] text-xs uppercase tracking-widest font-sans font-medium px-7 py-3.5 rounded-[2px] transition-colors"
+            >
+              <Truck size={14} /> Track Order Status
+            </Link>
+            <Link
               to="/shop"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[#1E1D1B] hover:bg-[#9E6D65] text-[#FAF8F5] text-xs uppercase tracking-widest font-sans font-medium px-8 py-3.5 rounded-[2px] transition-colors"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-transparent text-[#1E1D1B] border border-[#D5CCC0] text-xs uppercase tracking-widest font-sans font-medium px-7 py-3.5 rounded-[2px] hover:bg-[#F2ECE5] transition-colors"
             >
               Continue Shopping <ArrowRight size={14} />
             </Link>
             <Link
               to="/contact"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-transparent text-[#1E1D1B] border border-[#D5CCC0] text-xs uppercase tracking-widest font-sans font-medium px-6 py-3.5 rounded-[2px] hover:bg-[#F2ECE5] transition-colors"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-transparent text-[#5C554E] border border-[#EAE3D9] text-xs uppercase tracking-widest font-sans font-medium px-6 py-3.5 rounded-[2px] hover:bg-[#F2ECE5] transition-colors"
             >
               Need Assistance?
             </Link>

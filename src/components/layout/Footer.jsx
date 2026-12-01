@@ -88,6 +88,7 @@ export function Footer() {
               <li><Link to="/authenticity" className="hover:text-white transition-colors">Authenticity Verification</Link></li>
               <li><Link to="/about" className="hover:text-white transition-colors">Our Sourcing Story</Link></li>
               <li><Link to="/contact" className="hover:text-white transition-colors">Contact &amp; Delivery FAQs</Link></li>
+              <li><Link to="/track-order" className="hover:text-white transition-colors">Track Your Order</Link></li>
               <li><Link to="/cart" className="hover:text-white transition-colors">Your Bag</Link></li>
               <li><Link to="/checkout" className="hover:text-white transition-colors">Checkout</Link></li>
               <li><Link to="/admin" className="text-[#B8857D] hover:text-white transition-colors">Staff Portal (Admin)</Link></li>
