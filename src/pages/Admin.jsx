@@ -666,37 +666,37 @@ export function Admin() {
         </div>
 
         {/* Metrics Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-[#FCFAF7] border border-[#EAE3D9] p-5 rounded-[2px]">
-            <div className="flex items-center justify-between text-[#8C847A] mb-2">
-              <span className="text-xs uppercase tracking-wider">Total Orders</span>
-              <ShoppingBag size={18} className="text-[#9E6D65]" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div className="bg-[#FCFAF7] border border-[#EAE3D9] p-4 sm:p-5 rounded-[2px]">
+            <div className="flex items-center justify-between text-[#8C847A] mb-1.5 sm:mb-2">
+              <span className="text-[10px] sm:text-xs uppercase tracking-wider">Total Orders</span>
+              <ShoppingBag size={16} className="text-[#9E6D65]" />
             </div>
-            <div className="font-serif text-3xl text-[#1E1D1B]">{orders.length}</div>
+            <div className="font-serif text-2xl sm:text-3xl text-[#1E1D1B]">{orders.length}</div>
           </div>
 
-          <div className="bg-[#FCFAF7] border border-[#EAE3D9] p-5 rounded-[2px]">
-            <div className="flex items-center justify-between text-[#8C847A] mb-2">
-              <span className="text-xs uppercase tracking-wider">Pending Orders</span>
-              <Clock size={18} className="text-[#C28E5C]" />
+          <div className="bg-[#FCFAF7] border border-[#EAE3D9] p-4 sm:p-5 rounded-[2px]">
+            <div className="flex items-center justify-between text-[#8C847A] mb-1.5 sm:mb-2">
+              <span className="text-[10px] sm:text-xs uppercase tracking-wider">Pending</span>
+              <Clock size={16} className="text-[#C28E5C]" />
             </div>
-            <div className="font-serif text-3xl text-[#1E1D1B]">{pendingOrders}</div>
+            <div className="font-serif text-2xl sm:text-3xl text-[#1E1D1B]">{pendingOrders}</div>
           </div>
 
-          <div className="bg-[#FCFAF7] border border-[#EAE3D9] p-5 rounded-[2px]">
-            <div className="flex items-center justify-between text-[#8C847A] mb-2">
-              <span className="text-xs uppercase tracking-wider">Delivered</span>
-              <CheckCircle2 size={18} className="text-[#4E7D59]" />
+          <div className="bg-[#FCFAF7] border border-[#EAE3D9] p-4 sm:p-5 rounded-[2px]">
+            <div className="flex items-center justify-between text-[#8C847A] mb-1.5 sm:mb-2">
+              <span className="text-[10px] sm:text-xs uppercase tracking-wider">Delivered</span>
+              <CheckCircle2 size={16} className="text-[#4E7D59]" />
             </div>
-            <div className="font-serif text-3xl text-[#1E1D1B]">{deliveredOrders}</div>
+            <div className="font-serif text-2xl sm:text-3xl text-[#1E1D1B]">{deliveredOrders}</div>
           </div>
 
-          <div className="bg-[#FCFAF7] border border-[#EAE3D9] p-5 rounded-[2px]">
-            <div className="flex items-center justify-between text-[#8C847A] mb-2">
-              <span className="text-xs uppercase tracking-wider">Total Sales</span>
+          <div className="bg-[#FCFAF7] border border-[#EAE3D9] p-4 sm:p-5 rounded-[2px]">
+            <div className="flex items-center justify-between text-[#8C847A] mb-1.5 sm:mb-2">
+              <span className="text-[10px] sm:text-xs uppercase tracking-wider">Total Sales</span>
               <span className="text-sm font-serif font-bold text-[#9E6D65]">৳</span>
             </div>
-            <div className="font-serif text-3xl text-[#1E1D1B]">৳{totalRevenue.toLocaleString()}</div>
+            <div className="font-serif text-2xl sm:text-3xl text-[#1E1D1B]">৳{totalRevenue.toLocaleString()}</div>
           </div>
         </div>
 
@@ -757,7 +757,83 @@ export function Admin() {
                 No customer orders received yet.
               </div>
             ) : (
-              <div className="overflow-x-auto border border-[#EAE3D9] bg-[#FCFAF7]">
+              <>
+                {/* Mobile Orders Card View */}
+                <div className="md:hidden space-y-3">
+                  {orders.map((order) => {
+                    const orderRefId = order.orderId || order.id;
+                    const customerName =
+                      order.customer?.fullName || order.customerName || `${order.firstName || ''} ${order.lastName || ''}`.trim() || 'Guest';
+                    const phone = order.customer?.phone || order.phone || 'N/A';
+                    const address = order.customer?.address || order.address || '';
+                    const district = order.customer?.district || order.district || '';
+                    const totalVal = Number(order.pricing?.totalAmount ?? order.totalAmount ?? order.total ?? 0);
+                    return (
+                      <div key={orderRefId} className="bg-[#FCFAF7] border border-[#EAE3D9] p-4 rounded-[2px] space-y-3 text-xs">
+                        <div className="flex items-start justify-between gap-2 border-b border-[#EAE3D9] pb-2.5">
+                          <div>
+                            <div className="font-mono font-medium text-[#1E1D1B]">{orderRefId}</div>
+                            <div className="text-[10px] text-[#8C847A]">
+                              {order.createdAt ? new Date(order.createdAt).toLocaleDateString() : 'N/A'}
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <div className="font-serif text-base font-medium text-[#1E1D1B]">৳{totalVal.toLocaleString()}</div>
+                            <span className="inline-block px-1.5 py-0.5 bg-[#EAE3D9] text-[#1E1D1B] rounded-[2px] text-[9px] uppercase font-mono">
+                              {order.payment?.method || order.paymentMethod || 'COD'}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="space-y-1 text-[11px]">
+                          <div className="font-medium text-[#1E1D1B]">{customerName}</div>
+                          <div className="text-[#6B635A] flex items-center gap-1"><Phone size={11} /> {phone}</div>
+                          <div className="text-[#8C847A] flex items-start gap-1"><MapPin size={11} className="shrink-0 mt-0.5" /> <span>{address}, {district}</span></div>
+                        </div>
+
+                        <div className="bg-[#FAF8F5] border border-[#EAE3D9] p-2.5 rounded-[2px] space-y-1">
+                          {order.items && order.items.map((it, idx) => (
+                            <div key={idx} className="text-[#383431] text-[11px]">
+                              • {it.name} <span className="text-[#8C847A]">(x{it.quantity || 1})</span>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          <select
+                            value={order.status || 'Confirmed'}
+                            onChange={(e) => handleUpdateStatus(orderRefId, e.target.value)}
+                            disabled={statusUpdating === orderRefId}
+                            className="flex-1 text-[11px] py-1.5 px-2.5 rounded-[2px] border border-[#D5CCC0] bg-[#FAF8F5] text-[#1E1D1B] font-medium focus:outline-none"
+                          >
+                            <option value="Confirmed">Confirmed</option>
+                            <option value="Processing">Processing</option>
+                            <option value="Shipped">Shipped</option>
+                            <option value="Delivered">Delivered</option>
+                            <option value="Cancelled">Cancelled</option>
+                          </select>
+                          <button
+                            onClick={() => downloadOrderInvoicePdf(order)}
+                            title="Download PDF Invoice"
+                            className="p-2 border border-[#D5CCC0] text-[#5C554E] hover:text-[#1E1D1B] rounded-[2px]"
+                          >
+                            <Download size={14} />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteOrder(orderRefId)}
+                            title="Delete Order"
+                            className="p-2 border border-[#E8A5A5] text-[#9E2A2B] rounded-[2px]"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Orders Table */}
+                <div className="hidden md:block overflow-x-auto border border-[#EAE3D9] bg-[#FCFAF7]">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-[#F2ECE5] text-[#5C554E] uppercase tracking-wider text-[10px] border-b border-[#EAE3D9]">
                     <tr>
@@ -860,6 +936,7 @@ export function Admin() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </div>
         )}
@@ -891,8 +968,71 @@ export function Admin() {
               </button>
             </div>
 
-            {/* Products Table */}
-            <div className="overflow-x-auto border border-[#EAE3D9] bg-[#FCFAF7]">
+            {/* Mobile Products Card View */}
+            <div className="md:hidden space-y-3">
+              {filteredProducts.map((p) => {
+                const imgUrl = (p.images && p.images[0]) || '/images/products/cerave-hydrating-cleanser.svg';
+                return (
+                  <div key={p.id} className="bg-[#FCFAF7] border border-[#EAE3D9] p-3.5 rounded-[2px] flex gap-3 items-start">
+                    <img
+                      src={imgUrl}
+                      alt={p.name}
+                      className="w-14 h-16 object-cover border border-[#EAE3D9] bg-[#F4EFEA] rounded-[2px] shrink-0"
+                      onError={(e) => {
+                        e.target.src = '/images/products/cerave-hydrating-cleanser.svg';
+                      }}
+                    />
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[10px] uppercase tracking-wider text-[#9E6D65] font-medium truncate">{p.brand}</span>
+                        <span className="text-[10px] text-[#6B635A]">{p.category}</span>
+                      </div>
+                      <div className="font-serif text-sm text-[#1E1D1B] line-clamp-1">{p.name}</div>
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <div className="text-xs font-serif text-[#1E1D1B]">
+                          {p.salePrice ? (
+                            <>
+                              <span className="font-semibold">৳{p.salePrice}</span>{' '}
+                              <span className="line-through text-[#8C847A] text-[10px]">৳{p.price}</span>
+                            </>
+                          ) : (
+                            <span className="font-semibold">৳{p.price}</span>
+                          )}
+                        </div>
+                        <span
+                          className={`px-1.5 py-0.5 rounded-[2px] font-mono text-[10px] font-semibold ${
+                            p.stock > 5
+                              ? 'bg-[#E5ECE3] text-[#345237]'
+                              : p.stock > 0
+                              ? 'bg-[#F7EFE4] text-[#8C5D23]'
+                              : 'bg-[#F7E5E5] text-[#8C2323]'
+                          }`}
+                        >
+                          {p.stock} left
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-end gap-2 pt-1.5">
+                        <button
+                          onClick={() => startEditProduct(p)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#D5CCC0] text-[11px] text-[#1E1D1B] rounded-[2px]"
+                        >
+                          <Edit3 size={12} /> Edit
+                        </button>
+                        <button
+                          onClick={() => handleDeleteProduct(p.id, p.name)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#E8A5A5] text-[11px] text-[#9E2A2B] rounded-[2px]"
+                        >
+                          <Trash2 size={12} /> Delete
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Products Table */}
+            <div className="hidden md:block overflow-x-auto border border-[#EAE3D9] bg-[#FCFAF7]">
               <table className="w-full text-left text-xs">
                 <thead className="bg-[#F2ECE5] text-[#5C554E] uppercase tracking-wider text-[10px] border-b border-[#EAE3D9]">
                   <tr>

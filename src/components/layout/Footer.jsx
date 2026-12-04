@@ -4,11 +4,11 @@ import { ShieldCheck, Truck, RotateCcw, PackageCheck } from 'lucide-react';
 
 export function Footer() {
   return (
-    <footer className="bg-[#1C1B1A] text-[#FAF8F5] pt-16 pb-12 border-t border-[#2B2927] font-sans">
+    <footer className="bg-[#1C1B1A] text-[#FAF8F5] pt-10 pb-8 sm:pt-16 sm:pb-12 border-t border-[#2B2927] font-sans">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Core Aureliaa Standards Bar */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 pb-14 border-b border-[#2F2C29] text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-5 sm:gap-8 pb-10 sm:pb-14 border-b border-[#2F2C29] text-xs">
           <div className="flex items-start gap-3">
             <ShieldCheck size={20} className="text-[#B8857D] shrink-0 mt-0.5" />
             <div>
@@ -40,10 +40,10 @@ export function Footer() {
         </div>
 
         {/* Main Footer Links */}
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-10 py-14 border-b border-[#2F2C29]">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-x-6 gap-y-8 sm:gap-10 py-10 sm:py-14 border-b border-[#2F2C29]">
           
           {/* Brand Philosophy */}
-          <div className="md:col-span-2 space-y-4">
+          <div className="col-span-2 md:col-span-2 space-y-4">
             <span className="font-serif text-3xl tracking-wide text-[#FAF8F5] block">Aureliaa</span>
             <p className="text-xs text-[#A4998E] leading-relaxed max-w-sm">
               A curated beauty apothecary founded to solve Bangladesh's counterfeit skincare crisis. We connect conscious skincare lovers with authentic formulas from CeraVe, COSRX, La Roche-Posay, and Beauty of Joseon.

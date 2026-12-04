@@ -144,15 +144,15 @@ export function Checkout() {
   }
 
   return (
-    <div className="bg-[#FAF8F5] min-h-screen py-10 sm:py-14 font-sans">
+    <div className="bg-[#FAF8F5] min-h-screen py-6 sm:py-14 font-sans">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Checkout Header */}
-        <div className="border-b border-[#EAE3D9] pb-6 mb-8">
+        <div className="border-b border-[#EAE3D9] pb-5 sm:pb-6 mb-6 sm:mb-8">
           <p className="text-[11px] uppercase tracking-widest text-[#9E6D65] font-sans font-medium mb-1">
             Express Checkout
           </p>
-          <h1 className="font-serif text-3xl sm:text-4xl text-[#1E1D1B] font-normal">
+          <h1 className="font-serif text-2xl sm:text-4xl text-[#1E1D1B] font-normal">
             Delivery &amp; Payment Details
           </h1>
         </div>
@@ -163,13 +163,13 @@ export function Checkout() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-10">
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10">
           
           {/* Left Form: Delivery & Payment Options */}
-          <div className="lg:col-span-7 space-y-8">
+          <div className="lg:col-span-7 space-y-6 sm:space-y-8">
             
             {/* Step 1: Customer & Delivery Info */}
-            <div className="bg-[#FAF8F5] border border-[#EAE3D9] p-6 rounded-[2px] space-y-5">
+            <div className="bg-[#FAF8F5] border border-[#EAE3D9] p-4 sm:p-6 rounded-[2px] space-y-5">
               <h2 className="font-serif text-xl text-[#1E1D1B] font-normal pb-3 border-b border-[#EAE3D9]">
                 1. Delivery Address
               </h2>

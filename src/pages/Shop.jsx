@@ -110,14 +110,14 @@ export function Shop() {
         </div>
 
         {/* Filter Bar: Mobile Trigger & Desktop Sort */}
-        <div className="flex items-center justify-between pb-6 mb-6 border-b border-[#EAE3D9] gap-4">
+        <div className="grid grid-cols-2 lg:flex items-center justify-between pb-5 sm:pb-6 mb-5 sm:mb-6 border-b border-[#EAE3D9] gap-2.5 sm:gap-4">
           {/* Mobile Filter Toggle */}
           <button
             type="button"
             onClick={() => setIsMobileFilterOpen(true)}
-            className="lg:hidden flex items-center gap-2 text-xs uppercase tracking-wider font-sans font-medium text-[#1E1D1B] bg-[#F2ECE5] px-4 py-2.5 rounded-[2px] border border-[#E0D8CE]"
+            className="lg:hidden flex items-center justify-center gap-2 text-xs uppercase tracking-wider font-sans font-medium text-[#1E1D1B] bg-[#F2ECE5] px-3 py-2.5 rounded-[2px] border border-[#E0D8CE] w-full"
           >
-            <SlidersHorizontal size={15} />
+            <SlidersHorizontal size={14} />
             Filters {hasActiveFilters && '• Active'}
           </button>
 
@@ -165,14 +165,14 @@ export function Shop() {
           </div>
 
           {/* Sort Selector */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
             <label htmlFor="shop-sort" className="text-xs text-[#7A736B] hidden sm:inline">Sort by:</label>
-            <div className="relative">
+            <div className="relative w-full lg:w-auto">
               <select
                 id="shop-sort"
                 value={selectedSort}
                 onChange={(e) => updateParam('sort', e.target.value)}
-                className="appearance-none bg-[#FAF8F5] border border-[#D5CCC0] text-xs font-sans text-[#1E1D1B] py-2 pl-3 pr-8 rounded-[2px] focus:outline-none focus:border-[#9E6D65] cursor-pointer"
+                className="w-full lg:w-auto appearance-none bg-[#FAF8F5] border border-[#D5CCC0] text-xs font-sans text-[#1E1D1B] py-2.5 lg:py-2 pl-3 pr-8 rounded-[2px] focus:outline-none focus:border-[#9E6D65] cursor-pointer"
               >
                 <option value="recommended">Featured / Curated</option>
                 <option value="bestseller">Bestsellers</option>

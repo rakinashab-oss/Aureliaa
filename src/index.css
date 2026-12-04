@@ -20,11 +20,14 @@
 }
 
 @layer base {
-  html {
+  html,
+  body {
     scroll-behavior: smooth;
     font-family: var(--font-sans);
     color: var(--color-warm-900);
     background-color: var(--color-warm-100);
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
   }
 
   h1, h2, h3, h4, .font-editorial {

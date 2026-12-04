@@ -68,10 +68,10 @@ export function Navbar() {
   return (
     <>
       {/* 1. Slim Announcement Bar */}
-      <div className="bg-[#1E1D1B] text-[#FAF8F5] text-[11px] sm:text-xs py-2 px-4 border-b border-[#2D2A27] font-sans">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-1.5 mx-auto sm:mx-0">
-            <ShieldCheck size={13} className="text-[#B8857D]" />
+      <div className="bg-[#1E1D1B] text-[#FAF8F5] text-[10px] sm:text-xs py-1.5 sm:py-2 px-3 sm:px-4 border-b border-[#2D2A27] font-sans">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
+          <div className="flex items-center justify-center gap-1.5 mx-auto sm:mx-0 text-center">
+            <ShieldCheck size={12} className="text-[#B8857D] shrink-0" />
             <span>Guaranteed 100% authentic imported skincare &amp; cosmetics</span>
           </div>
           <div className="hidden sm:flex items-center gap-4 text-[#C9BFB5]">
@@ -91,7 +91,7 @@ export function Navbar() {
       {/* 2. Main Minimal Header */}
       <header className="sticky top-0 z-40 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#EAE3D9] transition-all">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-18 sm:h-20">
+          <div className="flex items-center justify-between h-16 sm:h-20">
             
             {/* Mobile menu trigger */}
             <div className="flex items-center lg:hidden">
@@ -131,7 +131,7 @@ export function Navbar() {
             </nav>
 
             {/* Actions: Search & Cart */}
-            <div className="flex items-center gap-2 sm:gap-4">
+            <div className="flex items-center gap-1 sm:gap-4">
               <button
                 type="button"
                 onClick={() => setIsSearchOpen(true)}

@@ -85,12 +85,12 @@ export function Cart() {
                 {cart.map((item) => {
                   const itemImg = item.image || getProductPlaceholderSvg(item.product || item);
                   return (
-                    <div key={item.cartItemId} className="p-4 sm:p-6 flex flex-col sm:flex-row gap-5 items-start sm:items-center">
+                    <div key={item.cartItemId} className="p-4 sm:p-6 flex gap-3.5 sm:gap-5 items-start sm:items-center">
                       
                       {/* Thumbnail */}
                       <Link
                         to={`/product/${item.slug}`}
-                        className="w-20 h-26 bg-[#F4EFEA] border border-[#E0D8CE] shrink-0 rounded-[2px] overflow-hidden"
+                        className="w-20 h-24 sm:w-20 sm:h-26 bg-[#F4EFEA] border border-[#E0D8CE] shrink-0 rounded-[2px] overflow-hidden"
                       >
                         <img
                           src={itemImg}
@@ -103,60 +103,63 @@ export function Cart() {
                         />
                       </Link>
 
-                      {/* Info */}
-                      <div className="flex-1 space-y-1">
-                        <span className="text-[10px] uppercase font-sans tracking-widest text-[#9E6D65] font-semibold">
-                          {item.brand}
-                        </span>
-                        <Link
-                          to={`/product/${item.slug}`}
-                          className="font-serif text-lg text-[#1E1D1B] hover:text-[#9E6D65] transition-colors block font-normal"
-                        >
-                          {item.name}
-                        </Link>
-                        <p className="text-xs text-[#7A736B]">
-                          Volume / Size: <span className="text-[#1E1D1B] font-medium">{item.size}</span>
-                        </p>
-                        <p className="text-xs text-[#7A736B]">
-                          Unit Price: ৳{item.unitPrice}
-                        </p>
-                      </div>
+                      {/* Info + Controls Wrapper */}
+                      <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-5">
+                        {/* Info */}
+                        <div className="flex-1 space-y-1 min-w-0">
+                          <span className="text-[10px] uppercase font-sans tracking-widest text-[#9E6D65] font-semibold">
+                            {item.brand}
+                          </span>
+                          <Link
+                            to={`/product/${item.slug}`}
+                            className="font-serif text-base sm:text-lg text-[#1E1D1B] hover:text-[#9E6D65] transition-colors block font-normal leading-snug"
+                          >
+                            {item.name}
+                          </Link>
+                          <p className="text-xs text-[#7A736B]">
+                            Size: <span className="text-[#1E1D1B] font-medium">{item.size}</span> • ৳{item.unitPrice}
+                          </p>
+                        </div>
 
-                      {/* Quantity Selector */}
-                      <div className="flex items-center border border-[#D5CCC0] rounded-[2px] bg-white h-9 px-2">
-                        <button
-                          type="button"
-                          onClick={() => updateQuantity(item.cartItemId, item.quantity - 1)}
-                          className="p-1 text-[#7A736B] hover:text-[#1E1D1B]"
-                          aria-label="Decrease quantity"
-                        >
-                          <Minus size={13} />
-                        </button>
-                        <span className="text-xs font-medium px-3 text-[#1E1D1B]">
-                          {item.quantity}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => updateQuantity(item.cartItemId, item.quantity + 1)}
-                          className="p-1 text-[#7A736B] hover:text-[#1E1D1B]"
-                          aria-label="Increase quantity"
-                        >
-                          <Plus size={13} />
-                        </button>
-                      </div>
+                        {/* Quantity + Total Row on Mobile */}
+                        <div className="flex items-center justify-between sm:justify-end gap-4 pt-1 sm:pt-0">
+                          {/* Quantity Selector */}
+                          <div className="flex items-center border border-[#D5CCC0] rounded-[2px] bg-white h-9 px-1.5">
+                            <button
+                              type="button"
+                              onClick={() => updateQuantity(item.cartItemId, item.quantity - 1)}
+                              className="p-1 text-[#7A736B] hover:text-[#1E1D1B]"
+                              aria-label="Decrease quantity"
+                            >
+                              <Minus size={13} />
+                            </button>
+                            <span className="text-xs font-medium px-2.5 text-[#1E1D1B]">
+                              {item.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => updateQuantity(item.cartItemId, item.quantity + 1)}
+                              className="p-1 text-[#7A736B] hover:text-[#1E1D1B]"
+                              aria-label="Increase quantity"
+                            >
+                              <Plus size={13} />
+                            </button>
+                          </div>
 
-                      {/* Total & Remove */}
-                      <div className="text-right flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-2">
-                        <span className="font-sans font-medium text-base text-[#1E1D1B]">
-                          ৳{item.unitPrice * item.quantity}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => removeFromCart(item.cartItemId)}
-                          className="text-xs text-[#8C847A] hover:text-[#9E6D65] inline-flex items-center gap-1 transition-colors"
-                        >
-                          <Trash2 size={13} /> Remove
-                        </button>
+                          {/* Total & Remove */}
+                          <div className="text-right flex flex-col items-end gap-1">
+                            <span className="font-sans font-medium text-sm sm:text-base text-[#1E1D1B]">
+                              ৳{item.unitPrice * item.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => removeFromCart(item.cartItemId)}
+                              className="text-[11px] sm:text-xs text-[#8C847A] hover:text-[#9E6D65] inline-flex items-center gap-1 transition-colors"
+                            >
+                              <Trash2 size={12} /> Remove
+                            </button>
+                          </div>
+                        </div>
                       </div>
 
                     </div>

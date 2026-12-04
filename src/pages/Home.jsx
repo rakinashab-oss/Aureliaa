@@ -54,24 +54,24 @@ export function Home() {
     <div className="bg-[#FAF8F5] font-sans">
       
       {/* 1. Editorial Hero Section (Asymmetric, calm, premium) */}
-      <section ref={heroRef} className={`relative overflow-hidden border-b border-[#EAE3D9] pt-8 pb-16 sm:py-20 lg:py-24 ${heroInView ? 'animate-fade-up' : ''}`}>
+      <section ref={heroRef} className={`relative overflow-hidden border-b border-[#EAE3D9] pt-6 pb-10 sm:py-20 lg:py-24 ${heroInView ? 'animate-fade-up' : ''}`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-8 items-center">
             
             {/* Left Narrative */}
-            <div className="lg:col-span-7 space-y-6">
-              <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl text-[#1E1D1B] font-normal leading-[1.12] tracking-tight">
+            <div className="lg:col-span-7 space-y-5 sm:space-y-6">
+              <h1 className="font-serif text-[32px] sm:text-5xl lg:text-6xl text-[#1E1D1B] font-normal leading-[1.12] tracking-tight">
                 Authentic, clinical beauty formulas. Sourced with integrity.
               </h1>
               
-              <p className="text-sm sm:text-base text-[#5C554E] max-w-xl font-light leading-relaxed">
+              <p className="text-xs sm:text-base text-[#5C554E] max-w-xl font-light leading-relaxed">
                 Counterfeits have no place on your skin. Aureliaa delivers original, factory-sealed skincare directly from authorized distributors in the UK, US, and Korea to your doorstep across Bangladesh.
               </p>
 
-              <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <div className="pt-1 sm:pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
                 <Link
                   to="/shop"
-                  className="inline-flex items-center justify-center gap-2 bg-[#1E1D1B] hover:bg-[#9E6D65] text-[#FAF8F5] text-xs uppercase tracking-widest font-sans font-medium px-7 py-3.5 rounded-[2px] transition-colors"
+                  className="inline-flex items-center justify-center gap-2 bg-[#1E1D1B] hover:bg-[#9E6D65] text-[#FAF8F5] text-xs uppercase tracking-widest font-sans font-medium px-6 sm:px-7 py-3.5 rounded-[2px] transition-colors"
                 >
                   Explore Catalog <ArrowRight size={14} />
                 </Link>
@@ -84,18 +84,18 @@ export function Home() {
               </div>
 
               {/* Trust Indicators */}
-              <div className="pt-6 grid grid-cols-3 gap-4 border-t border-[#EAE3D9] text-xs text-[#5C554E]">
+              <div className="pt-5 sm:pt-6 grid grid-cols-3 gap-2 sm:gap-4 border-t border-[#EAE3D9] text-xs text-[#5C554E]">
                 <div>
-                  <span className="font-serif text-xl sm:text-2xl text-[#1E1D1B] block">100%</span>
-                  <span className="text-[11px] text-[#7A736B]">Direct Overseas Import</span>
+                  <span className="font-serif text-lg sm:text-2xl text-[#1E1D1B] block">100%</span>
+                  <span className="text-[10px] sm:text-[11px] text-[#7A736B] leading-tight block">Direct Overseas Import</span>
                 </div>
                 <div>
-                  <span className="font-serif text-xl sm:text-2xl text-[#1E1D1B] block">64</span>
-                  <span className="text-[11px] text-[#7A736B]">Districts Delivered</span>
+                  <span className="font-serif text-lg sm:text-2xl text-[#1E1D1B] block">64</span>
+                  <span className="text-[10px] sm:text-[11px] text-[#7A736B] leading-tight block">Districts Delivered</span>
                 </div>
                 <div>
-                  <span className="font-serif text-xl sm:text-2xl text-[#1E1D1B] block">24/7</span>
-                  <span className="text-[11px] text-[#7A736B]">Batch Verifiable</span>
+                  <span className="font-serif text-lg sm:text-2xl text-[#1E1D1B] block">24/7</span>
+                  <span className="text-[10px] sm:text-[11px] text-[#7A736B] leading-tight block">Batch Verifiable</span>
                 </div>
               </div>
             </div>
@@ -103,7 +103,7 @@ export function Home() {
             {/* Right Editorial Showcase Card */}
             <div className="lg:col-span-5">
               <div className="relative mx-auto max-w-md lg:max-w-none">
-                <div className="bg-[#F3ECE4] border border-[#E5DDD2] p-6 sm:p-8 rounded-[2px] relative shadow-sm">
+                <div className="bg-[#F3ECE4] border border-[#E5DDD2] p-4 sm:p-8 rounded-[2px] relative shadow-sm">
                   <div className="text-[11px] uppercase tracking-widest text-[#9E6D65] font-sans font-semibold mb-2">
                     Boutique Spotlight
                   </div>
@@ -132,7 +132,7 @@ export function Home() {
                     </div>
                   </Link>
 
-                  <div className="mt-6 flex items-center justify-between">
+                  <div className="mt-4 sm:mt-6 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs text-[#5C554E] font-medium flex items-center gap-1">
                       <ShieldCheck size={14} className="text-[#9E6D65]" />
                       Authentic Korean Batch
@@ -153,9 +153,9 @@ export function Home() {
       </section>
 
       {/* 2. Category Row (Clean, minimal cards) */}
-      <section className="py-16 sm:py-20 border-b border-[#EAE3D9]">
+      <section className="py-10 sm:py-16 lg:py-20 border-b border-[#EAE3D9]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 sm:mb-10">
             <div>
               <p className="text-[11px] uppercase tracking-widest text-[#9E6D65] font-sans font-medium mb-1">
                 Shop By Need
@@ -177,17 +177,17 @@ export function Home() {
               <Link
                 key={cat.id}
                 to={`/shop?category=${cat.slug}`}
-                className="group p-5 bg-[#FAF8F5] border border-[#EAE3D9] hover:border-[#D5CCC0] hover:bg-[#F6F1EB] transition-all rounded-[2px] flex flex-col justify-between min-h-[140px]"
+                className="group p-3.5 sm:p-5 bg-[#FAF8F5] border border-[#EAE3D9] hover:border-[#D5CCC0] hover:bg-[#F6F1EB] transition-all rounded-[2px] flex flex-col justify-between min-h-[115px] sm:min-h-[140px]"
               >
                 <div>
-                  <span className="font-serif text-lg text-[#1E1D1B] group-hover:text-[#9E6D65] transition-colors block mb-1">
+                  <span className="font-serif text-base sm:text-lg text-[#1E1D1B] group-hover:text-[#9E6D65] transition-colors block mb-1">
                     {cat.name}
                   </span>
                   <p className="text-[11px] text-[#7A736B] leading-snug line-clamp-2 font-sans font-light">
                     {cat.description}
                   </p>
                 </div>
-                <div className="pt-4 flex items-center text-[10px] uppercase tracking-wider text-[#9E6D65] font-medium group-hover:translate-x-1 transition-transform">
+                <div className="pt-3 sm:pt-4 flex items-center text-[10px] uppercase tracking-wider text-[#9E6D65] font-medium group-hover:translate-x-1 transition-transform">
                   Explore &rarr;
                 </div>
               </Link>
@@ -197,9 +197,9 @@ export function Home() {
       </section>
 
       {/* 3. Bestsellers Section */}
-      <section className="py-16 sm:py-20 border-b border-[#EAE3D9] bg-[#FAF8F5]">
+      <section className="py-10 sm:py-16 lg:py-20 border-b border-[#EAE3D9] bg-[#FAF8F5]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 sm:mb-10">
             <div>
               <p className="text-[11px] uppercase tracking-widest text-[#9E6D65] font-sans font-medium mb-1">
                 Customer Favorites
@@ -216,7 +216,7 @@ export function Home() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-5">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-5">
             {bestsellers.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
@@ -225,13 +225,13 @@ export function Home() {
       </section>
 
       {/* 4. "Why Aureliaa" Authenticity Feature Grid */}
-      <section className="py-16 sm:py-20 border-b border-[#EAE3D9] bg-[#F5EFE8]">
+      <section className="py-10 sm:py-16 lg:py-20 border-b border-[#EAE3D9] bg-[#F5EFE8]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-12 sm:mb-16">
+          <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-16">
             <p className="text-[11px] uppercase tracking-widest text-[#9E6D65] font-sans font-medium mb-2">
               Our Standard of Care
             </p>
-            <h2 className="font-serif text-3xl sm:text-4xl text-[#1E1D1B] font-normal mb-4">
+            <h2 className="font-serif text-2xl sm:text-4xl text-[#1E1D1B] font-normal mb-3 sm:mb-4">
               Why Bangladesh Chooses Aureliaa
             </h2>
             <p className="text-xs sm:text-sm text-[#635B53] font-light leading-relaxed">
@@ -239,7 +239,7 @@ export function Home() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
             
             <div className="bg-[#FAF8F5] border border-[#E5DDD2] p-6 rounded-[2px] space-y-3">
               <span className="font-serif text-xl text-[#9E6D65] block">01</span>
@@ -278,17 +278,17 @@ export function Home() {
       </section>
 
       {/* 5. Brand Strip (Text Wordmarks Only - No AI logos) */}
-      <section className="py-12 border-b border-[#EAE3D9] bg-[#FAF8F5]">
+      <section className="py-8 sm:py-12 border-b border-[#EAE3D9] bg-[#FAF8F5]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <p className="text-center text-[10px] uppercase tracking-[0.2em] text-[#8C847A] font-sans font-medium mb-6">
+          <p className="text-center text-[10px] uppercase tracking-[0.2em] text-[#8C847A] font-sans font-medium mb-5 sm:mb-6">
             Original Products From Authorized Brands
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-12 lg:gap-16">
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 sm:gap-12 lg:gap-16">
             {brandWordmarks.map((brand) => (
               <Link
                 key={brand}
                 to={`/shop?brand=${encodeURIComponent(brand)}`}
-                className="font-serif text-lg sm:text-xl text-[#59524A] hover:text-[#9E6D65] transition-colors"
+                className="font-serif text-base sm:text-xl text-[#59524A] hover:text-[#9E6D65] transition-colors"
               >
                 {brand}
               </Link>
@@ -298,9 +298,9 @@ export function Home() {
       </section>
 
       {/* 6. New Arrivals Section */}
-      <section className="py-16 sm:py-20 border-b border-[#EAE3D9]">
+      <section className="py-10 sm:py-16 lg:py-20 border-b border-[#EAE3D9]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-10">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 sm:mb-10">
             <div>
               <p className="text-[11px] uppercase tracking-widest text-[#9E6D65] font-sans font-medium mb-1">
                 Recently Imported
@@ -317,7 +317,7 @@ export function Home() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-5">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-5">
             {newArrivals.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
@@ -326,7 +326,7 @@ export function Home() {
       </section>
 
       {/* 7. Simple Newsletter / Care Notes Signup */}
-      <section className="py-16 sm:py-20 bg-[#FAF8F5]">
+      <section className="py-10 sm:py-16 lg:py-20 bg-[#FAF8F5]">
         <div className="max-w-xl mx-auto px-4 text-center">
           <p className="text-[11px] uppercase tracking-widest text-[#9E6D65] font-sans font-medium mb-2">
             The Skincare Dispatch

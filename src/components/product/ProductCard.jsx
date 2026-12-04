@@ -82,25 +82,25 @@ export function ProductCard({ product }) {
           {/* Name */}
           <Link
             to={`/product/${product.slug}`}
-            className="font-serif text-base sm:text-[17px] text-[#1E1D1B] leading-snug hover:text-[#9E6D65] transition-colors line-clamp-2 block mb-1.5 font-normal"
+            className="font-serif text-[15px] sm:text-[17px] text-[#1E1D1B] leading-snug hover:text-[#9E6D65] transition-colors line-clamp-2 block mb-1.5 font-normal"
           >
             {product.name}
           </Link>
 
           {/* Short description note */}
-          <p className="text-xs text-[#7A736B] line-clamp-1 font-sans font-light mb-2">
+          <p className="text-[11px] sm:text-xs text-[#7A736B] line-clamp-1 font-sans font-light mb-2">
             {product.shortDescription}
           </p>
         </div>
 
         {/* Price & Mobile Add */}
-        <div className="pt-1 flex items-center justify-between">
-          <div className="flex items-baseline gap-2 font-sans">
+        <div className="pt-1 flex items-center justify-between gap-2">
+          <div className="flex items-baseline gap-1.5 sm:gap-2 font-sans">
             <span className="text-sm sm:text-base font-medium text-[#1E1D1B]">
               ৳{displayPrice}
             </span>
             {isSale && (
-              <span className="text-xs text-[#8C847A] line-through">
+              <span className="text-[11px] sm:text-xs text-[#8C847A] line-through">
                 ৳{product.price}
               </span>
             )}
@@ -111,7 +111,7 @@ export function ProductCard({ product }) {
             <button
               type="button"
               onClick={handleQuickAdd}
-              className="sm:hidden p-1.5 text-[#1E1D1B] hover:text-[#9E6D65] border border-[#E0D8CE] rounded-[2px]"
+              className="sm:hidden min-w-[32px] min-h-[32px] flex items-center justify-center text-[#1E1D1B] hover:text-[#9E6D65] border border-[#E0D8CE] bg-[#FCFAF7] rounded-[2px]"
               aria-label={`Add ${product.name} to bag`}
             >
               <Plus size={15} />

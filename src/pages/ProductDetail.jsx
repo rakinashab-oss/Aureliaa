@@ -110,7 +110,7 @@ export function ProductDetail() {
         </nav>
 
         {/* Product Hero Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 pb-16 border-b border-[#EAE3D9]">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-14 pb-10 sm:pb-16 border-b border-[#EAE3D9]">
           
           {/* Left Column: Gallery */}
           <div className="lg:col-span-6">
@@ -119,14 +119,14 @@ export function ProductDetail() {
 
           {/* Right Column: Details & Actions */}
           <div className="lg:col-span-6 flex flex-col justify-between">
-            <div className="space-y-5">
+            <div className="space-y-4 sm:space-y-5">
               
               {/* Badges & Brand */}
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs uppercase tracking-widest text-[#9E6D65] font-sans font-semibold">
                   {product.brand}
                 </span>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <Badge variant="authentic">100% Authentic</Badge>
                   {isOutOfStock && <Badge variant="soldout">Out of Stock</Badge>}
                   {isSale && <Badge variant="sale">Special Price</Badge>}
@@ -134,7 +134,7 @@ export function ProductDetail() {
               </div>
 
               {/* Title */}
-              <h1 className="font-serif text-3xl sm:text-4xl text-[#1E1D1B] font-normal leading-tight">
+              <h1 className="font-serif text-2xl sm:text-4xl text-[#1E1D1B] font-normal leading-tight">
                 {product.name}
               </h1>
 
